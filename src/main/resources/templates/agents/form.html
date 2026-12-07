@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: layout(~{::title}, ~{::main}, 'agents', ~{::script})}">
+<head><title>AI Agent Call</title></head>
+<body>
+<main class="page">
+<form id="agent-form" th:action="@{/agents}" th:object="${form}" method="post">
+  <input type="hidden" th:field="*{id}">
+  <div class="page-head">
+    <div>
+      <div class="crumb">AI Agent Call / <span th:text="*{id} == null ? 'Create' : 'Edit'">Create</span></div>
+      <h1>AI Agent Call</h1>
+      <p>Name the call, then pick the call contexts that tell the agent what to say and do.</p>
+    </div>
+    <div class="actions">
+      <a class="btn" th:href="@{/agents}">Cancel</a>
+      <button class="btn primary" type="submit">Save</button>
+    </div>
+  </div>
+
+  <div class="error-banner" th:if="${#fields.hasErrors('*')}">Please fix the highlighted fields.</div>
+
+  <div class="layout-2">
+    <div>
+      <section class="card">
+        <h2>Details</h2>
+        <label for="name">Name <span class="opt">(required)</span></label>
+        <input id="name" type="text" th:field="*{name}">
+        <div class="field-error" th:if="${#fields.hasErrors('name')}" th:errors="*{name}"></div>
+        <label for="description">Description</label>
+        <textarea id="description" th:field="*{description}"></textarea>
+      </section>
+
+      <section class="card focus">
+        <h2>Call contexts</h2>
+        <p class="sub">Pick at least one. The agent gets them in the order you pick them.</p>
+        <label>AI Agent Call Contexts <span class="opt">(required)</span></label>
+        <div class="ordered-select" data-name="callContextIds" data-placeholder="Pick call contexts"
+             th:attr="data-options=${contextOptionsJson},data-selected=${#strings.listJoin(form.callContextIds, ',')}"
+             th:data-create-url="@{/call-contexts/new}" data-create-label="Create call context"></div>
+        <div class="field-error" th:if="${#fields.hasErrors('callContextIds')}" th:errors="*{callContextIds}"></div>
+      </section>
+
+      <section class="card">
+        <h2>Voice</h2>
+        <p class="sub">The voice the agent speaks with on this call. The list comes from what the backend has configured.</p>
+        <label for="voice">Voice <span class="opt">(required)</span></label>
+        <select id="voice" th:field="*{voice}" style="max-width:380px">
+          <option th:each="v : ${voices}" th:value="${v}" th:text="${v}"></option>
+        </select>
+        <div class="field-error" th:if="${#fields.hasErrors('voice')}" th:errors="*{voice}"></div>
+      </section>
+
+      <section class="card">
+        <h2>Tool selection</h2>
+        <p class="sub">The model that decides when to use tools and what to send them. It applies to every tool from the contexts picked above, and is not used for the agent's general answers. Both lists come from what the backend has configured.</p>
+        <div class="row">
+          <div>
+            <label for="backendModel">Model <span class="opt">(required)</span></label>
+            <select id="backendModel" class="mono" th:field="*{backendModel}">
+              <option th:each="m : ${backendModels}" th:value="${m}" th:text="${m}"></option>
+            </select>
+            <div class="field-error" th:if="${#fields.hasErrors('backendModel')}" th:errors="*{backendModel}"></div>
+          </div>
+          <div>
+            <label for="reasoningEffort">Reasoning effort</label>
+            <select id="reasoningEffort" th:field="*{reasoningEffort}">
+              <option th:each="e : ${efforts}" th:value="${e}" th:text="${#strings.capitalize(e)}"></option>
+            </select>
+            <div class="hint">Higher effort can pick tools more carefully but is slower, which can leave pauses on a live call.</div>
+          </div>
+        </div>
+        <div style="margin-top:12px">
+          <button type="button" class="btn small" id="check-models">Check models</button>
+          <span class="hint" id="check-result" style="margin-left:10px"></span>
+        </div>
+      </section>
+    </div>
+
+    <aside class="aside">
+      <section class="card">
+        <h2>What the agent gets</h2>
+        <p class="sub">What each picked context brings with it. Edit a context to change this.</p>
+        <div id="preview-contexts"><span class="hint">Pick a call context to see what the agent gets.</span></div>
+      </section>
+      <section class="card">
+        <h2>Full instructions</h2>
+        <p class="sub">System, Customer info, then FAQ from all picked contexts, filled in for a customer. Preview only; the customer for a real call is chosen on the Voice Playground.</p>
+        <label for="previewCustomer" style="margin-top:0">Preview as customer</label>
+        <select id="previewCustomer">
+          <option th:each="c : ${customers}" th:value="${c.id}" th:text="${c.label}"></option>
+        </select>
+        <label>Voice instructions <span class="opt">(GPT-Live)</span></label>
+        <div class="dashed scroll"><pre class="block" id="preview-instructions">…</pre></div>
+        <label>Tool model instructions <span class="opt">(backend)</span></label>
+        <div class="hint" style="margin:0 0 6px">Set in <code>openai.backend-instructions</code>; the customer info and FAQ are added automatically.</div>
+        <div class="dashed scroll"><pre class="block" id="preview-backend">…</pre></div>
+      </section>
+    </aside>
+  </div>
+</form>
+</main>
+<script th:src="@{/js/ordered-select.js}"></script>
+<script th:src="@{/js/agent-form.js}"></script>
+</body>
+</html>

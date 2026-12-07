@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: layout(~{::title}, ~{::main}, 'tools', ~{})}">
+<head><title>Backend tools</title></head>
+<body>
+<main class="page">
+  <div class="page-head">
+    <div>
+      <div class="crumb">Backend tools</div>
+      <h1>Backend tools</h1>
+      <p>Things the agent can ask our backend to do during a call. Definitions live in PostgreSQL; each needs a Java handler with the same technical name.</p>
+    </div>
+    <div class="actions"><a class="btn primary" th:href="@{/tools/new}">New backend tool</a></div>
+  </div>
+  <div class="flash" th:if="${flash}" th:text="${flash}"></div>
+  <div class="error-banner" th:if="${flashError}" th:text="${flashError}"></div>
+  <div class="card">
+    <table>
+      <thead><tr><th>Name</th><th>Technical name</th><th>Type</th><th>Status</th><th class="right">Actions</th></tr></thead>
+      <tbody>
+      <tr th:each="t : ${tools}">
+        <td><strong th:text="${t.name}"></strong><div class="hint" th:text="${t.description}"></div></td>
+        <td class="mono" th:text="${t.technicalName}"></td>
+        <td th:text="${t.toolType.label()}"></td>
+        <td>
+          <span class="badge ok" th:if="${handlerNames.contains(t.technicalName)}">handler available</span>
+          <span class="badge bad" th:unless="${handlerNames.contains(t.technicalName)}">handler missing</span>
+          <span class="badge warn" th:unless="${t.enabled}">disabled</span>
+        </td>
+        <td class="right" style="white-space:nowrap">
+          <a class="btn small" th:href="@{/tools/{id}(id=${t.id})}">Edit</a>
+          <form th:action="@{/tools/{id}/delete(id=${t.id})}" method="post" style="display:inline"
+                onsubmit="return confirm('Delete this tool?')">
+            <button class="btn small danger" type="submit">Delete</button>
+          </form>
+        </td>
+      </tr>
+      </tbody>
+    </table>
+  </div>
+</main>
+</body>
+</html>

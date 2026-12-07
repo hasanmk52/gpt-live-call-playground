@@ -1,0 +1,69 @@
+spring:
+  application:
+    name: gpt-live-demo
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/gpt_live_demo}
+    username: ${DB_USERNAME:${user.name}}
+    password: ${DB_PASSWORD:}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+  threads:
+    virtual:
+      enabled: true
+  thymeleaf:
+    cache: false
+
+server:
+  port: 8080
+
+# GPT-Live / OpenAI settings. The API key is read from the environment and is NEVER sent to the browser.
+openai:
+  api-key: ${OPENAI_API_KEY:}
+  base-url: https://api.openai.com
+  live-sessions-path: /v1/live/sessions
+  # Defaults used when seeding / creating an agent. Each agent can override them on the Agent Configuration screen.
+  defaults:
+    live-model: gpt-live-1
+    voice: marin
+    backend-model: gpt-6-luna
+    reasoning-effort: low
+    service-tier: auto
+  # Dropdown options on the Agent Configuration screen ("the list comes from what the backend has configured").
+  # NOTE: the docs list several backend model ids (gpt-6-luna, gpt-6-sol, gpt-5.6-terra); use "Check models" to see
+  # which ones your API key can use.
+  options:
+    voices: [marin, quartz, ripple, vesper, willow, stone, gleam, meridian, beacon, delta, cinder]
+    backend-models: [gpt-6-luna, gpt-6-sol, gpt-5.6-terra]
+    reasoning-efforts: [low, medium, high]
+  # Instructions for the delegated Responses (tool-selection) backend model: delegation.responses.instructions.
+  # It is a different model from GPT-Live and never sees the voice instructions, so it needs its own prompt.
+  # By default it gets ONLY this text. Two live calls showed it still fills tool arguments (account number, current package)
+  # correctly without the Customer info / FAQ, so they are not duplicated into this prompt. See the flags below.
+  # Set to true to also append the call's Customer info / FAQ to the backend (tool) model's instructions, if tool calls
+  # ever come back with missing or wrong arguments (the voice model always gets both). Needs a restart.
+  backend-include-customer-info: ${BACKEND_INCLUDE_CUSTOMER_INFO:false}
+  backend-include-faq: ${BACKEND_INCLUDE_FAQ:false}
+  backend-instructions: |
+    You are the reasoning backend of a voice agent on a live phone call with a customer.
+    Use the provided tools to look up facts instead of guessing. If a required tool argument is missing, ask the customer for it.
+    If a tool returns an error, explain it briefly and offer a next step.
+    Reply with a short plain-text answer (one or two sentences, no lists or markdown) that can be spoken aloud.
+
+logging:
+  level:
+    com.example.gptlivedemo: INFO
+    # prints the exact voice/backend instructions and tools sent to OpenAI for every new call (contains customer data);
+    # set to INFO to turn off
+    gptlive.prompts: DEBUG
+
+# Optional HTTP Basic login for the whole app, OFF by default. To require it (e.g. when exposing the app through a tunnel)
+# set APP_AUTH_ENABLED=true and APP_PASSWORD. If APP_PASSWORD is empty a random password is generated and printed in the log.
+app:
+  security:
+    enabled: ${APP_AUTH_ENABLED:false}
+    username: ${APP_USERNAME:demo}
+    password: ${APP_PASSWORD:}

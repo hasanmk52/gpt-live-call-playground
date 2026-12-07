@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: layout(~{::title}, ~{::main}, 'tools', ~{::script})}">
+<head><title>Backend tool</title></head>
+<body>
+<main class="page">
+<form th:action="@{/tools}" th:object="${form}" method="post" id="tool-form">
+  <input type="hidden" th:field="*{id}">
+  <div class="page-head">
+    <div>
+      <div class="crumb">Backend tools / <span th:text="${existing} ? 'Edit' : 'Create'">Create</span></div>
+      <h1>Backend tool</h1>
+      <p>Something the agent can ask our backend to do during a call. The same definition is used for every call.</p>
+    </div>
+    <div class="actions">
+      <a class="btn" th:href="@{/tools}">Cancel</a>
+      <button class="btn primary" type="submit">Save</button>
+    </div>
+  </div>
+  <div class="error-banner" th:if="${#fields.hasErrors('*')}">Please fix the highlighted fields.</div>
+
+  <div class="layout-2">
+    <div>
+      <section class="card">
+        <h2>Details</h2>
+        <p class="sub">For the people who pick tools. The agent does not see these.</p>
+        <label for="name">Name <span class="opt">(required)</span></label>
+        <input id="name" type="text" th:field="*{name}">
+        <div class="field-error" th:if="${#fields.hasErrors('name')}" th:errors="*{name}"></div>
+        <label for="description">Description</label>
+        <textarea id="description" th:field="*{description}"></textarea>
+      </section>
+
+      <section class="card focus">
+        <h2>What the agent and backend use</h2>
+        <p class="sub">These tell the agent when to use the tool, and tell the backend which handler to run.</p>
+        <label for="whatItDoes">What it does <span class="opt">(required)</span></label>
+        <textarea id="whatItDoes" th:field="*{whatItDoes}"></textarea>
+        <div class="field-error" th:if="${#fields.hasErrors('whatItDoes')}" th:errors="*{whatItDoes}"></div>
+        <label for="useWhen">Agent uses it when</label>
+        <textarea id="useWhen" th:field="*{useWhen}"></textarea>
+        <label for="technicalName">Technical name <span class="opt">(required)</span></label>
+        <select id="technicalName" class="mono" th:if="${!existing}" th:field="*{technicalName}">
+          <option value="" th:if="${availableHandlers.isEmpty()}">No unused handlers available</option>
+          <option th:each="h : ${availableHandlers}" th:value="${h}" th:text="${h}"></option>
+        </select>
+        <input id="technicalName" class="mono" type="text" th:if="${existing}" th:field="*{technicalName}" readonly>
+        <div class="hint">The handlers our backend has configured. Pick the one this tool should run. It cannot be changed after saving.</div>
+        <div class="field-error" th:if="${#fields.hasErrors('technicalName')}" th:errors="*{technicalName}"></div>
+        <!-- not edited on this screen: keep the stored values -->
+        <input type="hidden" name="toolType" th:value="${form.toolType}">
+        <input type="hidden" name="enabled" th:value="${form.enabled}">
+      </section>
+
+      <section class="card">
+        <h2>Parameters <span style="font-weight:400;color:var(--muted);font-size:14px">(optional)</span></h2>
+        <p class="sub">The blanks the agent fills in when it uses the tool. Without them the agent would have to guess what to send.</p>
+        <div id="param-list">
+          <div class="subcard param" th:each="p, st : *{parameters}">
+            <div class="subcard-head"><strong class="param-title">Parameter <span th:text="${st.index + 1}"></span></strong>
+              <button type="button" class="btn small" data-remove-param>Remove</button></div>
+            <div class="row">
+              <div><label>Name</label><input class="mono" type="text" th:field="*{parameters[__${st.index}__].name}"></div>
+              <div><label>Type</label>
+                <select th:field="*{parameters[__${st.index}__].type}">
+                  <option value="text">Text</option><option value="number">Number</option>
+                  <option value="whole_number">Whole number</option><option value="yes_no">Yes / No</option>
+                </select></div>
+            </div>
+            <label>Description</label>
+            <input type="text" th:field="*{parameters[__${st.index}__].description}">
+            <label>Allowed values <span class="opt">(comma separated; leave empty to allow any value)</span></label>
+            <input type="text" th:field="*{parameters[__${st.index}__].allowedValues}">
+            <div class="hint">Use this only for fixed choices, like complaint categories. A list of package names would go stale whenever a package is added.</div>
+            <label class="radio" style="margin-top:12px;border:0;padding-left:0"><input type="checkbox" th:field="*{parameters[__${st.index}__].required}"> Required</label>
+            <div class="hint">If it is missing, the agent asks the customer first, for example “Which package?”.</div>
+          </div>
+        </div>
+        <button type="button" class="btn outline-primary" id="add-param">+ Add parameter</button>
+        <template id="param-template">
+          <div class="subcard param">
+            <div class="subcard-head"><strong class="param-title">Parameter</strong>
+              <button type="button" class="btn small" data-remove-param>Remove</button></div>
+            <div class="row">
+              <div><label>Name</label><input class="mono" type="text" name="parameters[__i__].name"></div>
+              <div><label>Type</label>
+                <select name="parameters[__i__].type">
+                  <option value="text">Text</option><option value="number">Number</option>
+                  <option value="whole_number">Whole number</option><option value="yes_no">Yes / No</option>
+                </select></div>
+            </div>
+            <label>Description</label>
+            <input type="text" name="parameters[__i__].description">
+            <label>Allowed values <span class="opt">(comma separated; leave empty to allow any value)</span></label>
+            <input type="text" name="parameters[__i__].allowedValues">
+            <label class="radio" style="margin-top:12px;border:0;padding-left:0"><input type="checkbox" name="parameters[__i__].required" value="true"> Required</label>
+          </div>
+        </template>
+      </section>
+    </div>
+
+    <aside class="aside">
+      <section class="card">
+        <h2>What the agent is told</h2>
+        <p class="sub">Only the technical name, the two descriptions and the parameters. The name and description above are for your admin screens.</p>
+        <div class="dashed"><pre class="block" id="preview-told">…</pre></div>
+        <h2 style="margin-top:22px">What the agent sends</h2>
+        <p class="sub">The agent sends this request. Our backend runs the handler with the matching technical name and returns the result.</p>
+        <div class="dashed"><pre class="block" id="preview-sends">…</pre></div>
+        <h2 style="margin-top:22px">Used in</h2>
+        <div th:each="n : ${usedIn}"><div class="subcard" style="padding:10px 14px"><strong th:text="${n}"></strong></div></div>
+        <div class="hint" th:if="${usedIn.isEmpty()}">Not used by any call context yet.</div>
+      </section>
+    </aside>
+  </div>
+</form>
+</main>
+<script th:src="@{/js/tool-form.js}"></script>
+</body>
+</html>

@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: layout(~{::title}, ~{::main}, 'playground', ~{::script})}">
+<head><title>Voice Playground</title></head>
+<body>
+<main class="page">
+  <div class="page-head">
+    <div>
+      <div class="crumb">Task</div>
+      <h1>Voice Playground</h1>
+      <p>Talk to the agent in your browser. GPT-Live hands work to the backend, which runs the Java tools and returns the results.</p>
+    </div>
+    <div class="actions">
+      <button class="btn primary" id="start-btn" type="button" th:disabled="${agents.isEmpty()}">Start call</button>
+      <button class="btn danger" id="stop-btn" type="button" disabled>End call</button>
+    </div>
+  </div>
+
+  <div class="error-banner" th:unless="${apiKeyConfigured}">
+    <code>OPENAI_API_KEY</code> is not set on the server. Export it and restart the application before starting a call.
+  </div>
+  <div class="error-banner" id="error-banner" hidden></div>
+
+  <div class="call-grid">
+    <div>
+      <section class="card">
+        <h2>Call</h2>
+        <label for="agent" style="margin-top:6px">AI Agent Call</label>
+        <select id="agent">
+          <option th:each="a : ${agents}" th:value="${a.id}" th:text="${a.name}" th:selected="${a.id == selected}"></option>
+        </select>
+        <div class="hint" th:if="${agents.isEmpty()}">Create an <a th:href="@{/agents/new}">AI Agent Call</a> first.</div>
+        <label for="customer" style="margin-top:14px">Customer on the call</label>
+        <select id="customer">
+          <option th:each="c : ${customers}" th:value="${c.id}" th:text="${c.label}"></option>
+        </select>
+        <div class="hint">Fills the customer details (name, package, expiry, account number) in the agent's instructions.</div>
+        <div style="margin-top:18px" class="status"><span class="dot" id="dot"></span><span id="status-text">Not connected</span></div>
+        <div class="hint" id="session-id"></div>
+        <div class="meter" title="Microphone level"><div id="mic-level"></div></div>
+        <div class="hint">Microphone level</div>
+        <audio id="remote-audio" autoplay></audio>
+      </section>
+      <section class="card">
+        <h2>Conversation</h2>
+        <p class="sub">Live captions from the data channel. Tool work is shown in the debug panel.</p>
+        <div class="captions" id="captions"><div class="hint">Start a call and say hello. Try: “Which channels come with Premium?”</div></div>
+      </section>
+    </div>
+
+    <section class="card events">
+      <h2>Debug / Event panel</h2>
+      <p class="sub">Session events, delegated Responses events, tool calls, arguments, results and errors.
+        <a id="history-link" th:href="@{/debug}">History</a></p>
+      <div class="filters" id="filters"></div>
+      <div id="events"><div class="hint">No session yet.</div></div>
+    </section>
+  </div>
+</main>
+<script th:src="@{/js/debug-panel.js}"></script>
+<script th:src="@{/js/playground.js}"></script>
+</body>
+</html>

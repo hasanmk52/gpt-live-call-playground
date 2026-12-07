@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: layout(~{::title}, ~{::main}, 'faq', ~{::script})}">
+<head><title>FAQ context</title></head>
+<body>
+<main class="page">
+<form id="context-form" th:action="@{/faq-contexts}" th:object="${form}" method="post">
+  <input type="hidden" th:field="*{id}">
+  <div class="page-head">
+    <div>
+      <div class="crumb">FAQ Context / <span th:text="*{id} == null ? 'Create' : 'Edit'">Create</span></div>
+      <h1>FAQ context</h1>
+      <p>Frequently asked questions the agent can answer on the call.</p>
+    </div>
+    <div class="actions">
+      <a class="btn" th:href="@{/faq-contexts}">Cancel</a>
+      <button class="btn primary" type="submit">Save</button>
+    </div>
+  </div>
+  <div class="error-banner" th:if="${#fields.hasErrors('*')}">Please fix the highlighted fields.</div>
+
+  <div class="layout-2">
+    <div>
+      <section class="card">
+        <h2>Details</h2>
+        <label for="name">Name <span class="opt">(required)</span></label>
+        <input id="name" type="text" th:field="*{name}">
+        <div class="field-error" th:if="${#fields.hasErrors('name')}" th:errors="*{name}"></div>
+        <label for="description">Description</label>
+        <textarea id="description" th:field="*{description}"></textarea>
+        <label for="intro">Intro text <span class="opt">(optional)</span></label>
+        <textarea id="intro" th:field="*{intro}" style="min-height:64px"></textarea>
+        <div class="hint">Shown to the agent before the questions.</div>
+      </section>
+
+      <section class="card focus">
+        <h2>Questions and answers</h2>
+        <p class="sub">Add at least one. Each needs a question and an answer.</p>
+        <div class="field-error" th:if="${#fields.hasErrors('items')}" th:errors="*{items}" style="margin-bottom:8px"></div>
+        <div id="faq-list">
+          <div class="subcard faq-item" th:each="faq, st : *{items}">
+            <div class="subcard-head">
+              <strong><span class="num" th:text="${st.index + 1}">1</span> <span class="faq-title">Question <span th:text="${st.index + 1}"></span></span></strong>
+              <button type="button" class="btn small" data-remove-faq>Remove</button>
+            </div>
+            <label>Question</label>
+            <input type="text" th:field="*{items[__${st.index}__].question}">
+            <label>Answer</label>
+            <textarea th:field="*{items[__${st.index}__].answer}"></textarea>
+            <div class="field-error" th:if="${#fields.hasErrors('items[' + st.index + '].*')}"
+                 th:errors="*{items[__${st.index}__].*}"></div>
+          </div>
+        </div>
+        <button type="button" class="btn outline-primary" id="add-faq">+ Add question</button>
+        <template id="faq-template">
+          <div class="subcard faq-item">
+            <div class="subcard-head">
+              <strong><span class="num">0</span> <span class="faq-title">Question</span></strong>
+              <button type="button" class="btn small" data-remove-faq>Remove</button>
+            </div>
+            <label>Question</label>
+            <input type="text" name="items[__i__].question">
+            <label>Answer</label>
+            <textarea name="items[__i__].answer"></textarea>
+          </div>
+        </template>
+      </section>
+    </div>
+
+    <aside class="aside">
+      <section class="card">
+        <h2>Used in</h2>
+        <p class="sub">Call contexts that include this FAQ. Changing it changes all of them.</p>
+        <div th:each="u : ${usedIn}"><a class="subcard" style="display:block;padding:10px 14px;margin-bottom:8px" th:href="@{/call-contexts/{id}(id=${u.id})}" th:text="${u.name}"></a></div>
+        <div class="hint" th:if="${usedIn.isEmpty()}">Not used by any call context yet.</div>
+      </section>
+    </aside>
+  </div>
+</form>
+</main>
+<script th:src="@{/js/context-forms.js}"></script>
+</body>
+</html>

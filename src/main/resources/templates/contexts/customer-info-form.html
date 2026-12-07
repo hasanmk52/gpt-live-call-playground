@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: layout(~{::title}, ~{::main}, 'customerinfo', ~{::script})}">
+<head><title>Customer info context</title></head>
+<body>
+<main class="page">
+<form id="context-form" th:action="@{/customer-info-contexts}" th:object="${form}" method="post">
+  <input type="hidden" th:field="*{id}">
+  <div class="page-head">
+    <div>
+      <div class="crumb">Customer Info Context / <span th:text="*{id} == null ? 'Create' : 'Edit'">Create</span></div>
+      <h1>Customer info context</h1>
+      <p>What the agent knows about the person on the call. Variables are filled in for each customer.</p>
+    </div>
+    <div class="actions">
+      <a class="btn" th:href="@{/customer-info-contexts}">Cancel</a>
+      <button class="btn primary" type="submit">Save</button>
+    </div>
+  </div>
+  <div class="error-banner" th:if="${#fields.hasErrors('*')}">Please fix the highlighted fields.</div>
+
+  <div class="layout-2">
+    <div>
+      <section class="card">
+        <h2>Details</h2>
+        <label for="name">Name <span class="opt">(required)</span></label>
+        <input id="name" type="text" th:field="*{name}">
+        <div class="field-error" th:if="${#fields.hasErrors('name')}" th:errors="*{name}"></div>
+        <label for="description">Description</label>
+        <textarea id="description" th:field="*{description}"></textarea>
+      </section>
+
+      <section class="card focus">
+        <h2>Template</h2>
+        <p class="sub">Write what the agent should know, using dynamic variables for the customer's own details.</p>
+        <label for="template">Template <span class="opt">(required)</span></label>
+        <textarea id="template" class="big" th:field="*{template}" data-insertable></textarea>
+        <div class="field-error" th:if="${#fields.hasErrors('template')}" th:errors="*{template}"></div>
+        <label>Insert a dynamic variable</label>
+        <div class="chips">
+          <button type="button" class="chip" th:each="v : ${variables}" th:text="${'{{' + v + '}}'}" th:attr="data-var=${'{{' + v + '}}'}"></button>
+        </div>
+      </section>
+    </div>
+
+    <aside class="aside">
+      <section class="card">
+        <h2>Preview</h2>
+        <p class="sub">How the template reads for a sample customer.</p>
+        <label for="previewCustomer" style="margin-top:0">Sample customer</label>
+        <select id="previewCustomer">
+          <option th:each="c : ${customers}" th:value="${c.id}" th:text="${c.label}"></option>
+        </select>
+        <div class="dashed" style="margin-top:12px"><pre class="block" id="template-preview">…</pre></div>
+      </section>
+      <section class="card">
+        <h2>Used in</h2>
+        <p class="sub">Call contexts that include this section.</p>
+        <div th:each="u : ${usedIn}"><a class="subcard" style="display:block;padding:10px 14px;margin-bottom:8px" th:href="@{/call-contexts/{id}(id=${u.id})}" th:text="${u.name}"></a></div>
+        <div class="hint" th:if="${usedIn.isEmpty()}">Not used by any call context yet.</div>
+      </section>
+    </aside>
+  </div>
+</form>
+</main>
+<script th:src="@{/js/context-forms.js}"></script>
+</body>
+</html>

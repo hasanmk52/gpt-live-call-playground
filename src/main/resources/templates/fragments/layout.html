@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" th:fragment="layout(title, content, active, scripts)">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <th:block th:replace="${title}"><title>TaSCR</title></th:block>
+  <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<header class="topbar">
+  <div class="logo"></div>
+  <div class="brand">TaSCR</div>
+</header>
+<div class="shell">
+  <nav class="sidenav" aria-label="Main">
+    <h6>Task</h6>
+    <a th:href="@{/playground}" th:classappend="${active == 'playground'} ? 'active'">Voice Playground</a>
+    <a th:href="@{/debug}" th:classappend="${active == 'debug'} ? 'active'">Debug events</a>
+    <a th:href="@{/agents}" th:classappend="${active == 'agents'} ? 'active'">AI Agent Call</a>
+    <h6>Agent call context config</h6>
+    <a th:href="@{/call-contexts}" th:classappend="${active == 'callcontexts'} ? 'active'">AI Agent Call Context</a>
+    <a th:href="@{/system-contexts}" th:classappend="${active == 'system'} ? 'active'">System Context</a>
+    <a th:href="@{/customer-info-contexts}" th:classappend="${active == 'customerinfo'} ? 'active'">Customer Info Context</a>
+    <a th:href="@{/faq-contexts}" th:classappend="${active == 'faq'} ? 'active'">FAQ Context</a>
+    <a th:href="@{/tools}" th:classappend="${active == 'tools'} ? 'active'">Backend tools</a>
+  </nav>
+  <div class="page" th:replace="${content}">content</div>
+</div>
+<th:block th:replace="${scripts}"></th:block>
+</body>
+</html>

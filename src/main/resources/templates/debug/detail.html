@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: layout(~{::title}, ~{::main}, 'debug', ~{::script})}">
+<head><title>Session events</title></head>
+<body>
+<main class="page">
+  <div class="page-head">
+    <div>
+      <div class="crumb"><a th:href="@{/debug}">Debug events</a> / Session</div>
+      <h1>Session events</h1>
+      <p><span class="mono" th:text="${session.id}"></span> · <span th:text="${session.agentName}"></span></p>
+    </div>
+  </div>
+  <section class="card">
+    <h2>Tool executions</h2>
+    <table th:if="${!toolRows.isEmpty()}">
+      <thead><tr><th>Tool</th><th>Call ID</th><th>Arguments</th><th>Result</th><th>Status</th><th>ms</th></tr></thead>
+      <tbody>
+      <tr th:each="t : ${toolRows}">
+        <td class="mono" th:text="${t.tool}"></td>
+        <td class="mono" th:text="${t.callId}"></td>
+        <td><pre class="block" th:text="${t.arguments}"></pre></td>
+        <td><pre class="block" th:text="${t.result}"></pre></td>
+        <td><span class="badge" th:classappend="${t.status == 'OK'} ? 'ok' : 'bad'" th:text="${t.status}"></span></td>
+        <td th:text="${t.durationMs}"></td>
+      </tr>
+      </tbody>
+    </table>
+    <div class="empty" th:if="${toolRows.isEmpty()}">No tool calls in this session.</div>
+  </section>
+  <section class="card events">
+    <h2>Events</h2>
+    <div class="filters" id="filters"></div>
+    <div id="events"></div>
+  </section>
+</main>
+<script th:src="@{/js/debug-panel.js}"></script>
+<script th:inline="javascript">
+  const panel = DebugPanel.create(document.getElementById('events'), document.getElementById('filters'));
+  fetch('/api/live/sessions/' + encodeURIComponent(/*[[${session.id}]]*/ '') + '/events.json')
+    .then(r => r.json()).then(list => list.forEach(panel.add));
+</script>
+</body>
+</html>

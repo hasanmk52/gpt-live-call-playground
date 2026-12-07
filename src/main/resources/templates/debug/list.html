@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: layout(~{::title}, ~{::main}, 'debug', ~{})}">
+<head><title>Debug events</title></head>
+<body>
+<main class="page">
+  <div class="page-head">
+    <div>
+      <div class="crumb">Task</div>
+      <h1>Debug events</h1>
+      <p>Past voice sessions with their events and tool executions.</p>
+    </div>
+  </div>
+  <div class="card">
+    <table th:if="${!sessions.isEmpty()}">
+      <thead><tr><th>Started</th><th>Agent</th><th>Session</th><th>Events</th><th>Tool calls</th><th>Ended</th></tr></thead>
+      <tbody>
+      <tr th:each="s : ${sessions}">
+        <td th:text="${#temporals.format(s.startedAt, 'd MMM HH:mm:ss')}"></td>
+        <td th:text="${s.agentName}"></td>
+        <td><a class="mono" th:href="@{/debug/{id}(id=${s.id})}" th:text="${s.id}"></a></td>
+        <td th:text="${s.events}"></td>
+        <td th:text="${s.toolCalls}"></td>
+        <td><span th:if="${s.closedAt != null}" th:text="${s.closeReason} + (${s.usageSeconds != null} ? ' · ' + ${s.usageSeconds} + 's' : '')"></span>
+          <span class="badge warn" th:if="${s.closedAt == null}">open / unknown</span></td>
+      </tr>
+      </tbody>
+    </table>
+    <div class="empty" th:if="${sessions.isEmpty()}">No sessions yet. Start a call in the <a th:href="@{/playground}">Voice Playground</a>.</div>
+  </div>
+</main>
+</body>
+</html>

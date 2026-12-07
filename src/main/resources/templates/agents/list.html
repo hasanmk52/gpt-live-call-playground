@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: layout(~{::title}, ~{::main}, 'agents', ~{})}">
+<head><title>AI Agent Calls</title></head>
+<body>
+<main class="page">
+  <div class="page-head">
+    <div>
+      <div class="crumb">AI Agent Call</div>
+      <h1>AI Agent Calls</h1>
+      <p>Each call picks call contexts (instructions, customer info, FAQ and tools) and sets the voice and the tool-selection model.</p>
+    </div>
+    <div class="actions"><a class="btn primary" th:href="@{/agents/new}">New AI Agent Call</a></div>
+  </div>
+  <div class="flash" th:if="${flash}" th:text="${flash}"></div>
+  <div class="error-banner" th:if="${flashError}" th:text="${flashError}"></div>
+  <div class="card">
+    <table th:if="${!agents.isEmpty()}">
+      <thead><tr><th>Name</th><th>Call contexts</th><th>Voice / models</th><th>Tools</th><th class="right">Actions</th></tr></thead>
+      <tbody>
+      <tr th:each="a : ${agents}">
+        <td><strong th:text="${a.name}">Name</strong><div class="hint" th:text="${a.description}"></div></td>
+        <td><span class="badge" th:each="c : ${a.contexts}" th:text="${c}" style="margin:0 4px 4px 0"></span></td>
+        <td>
+          <span class="badge" th:text="${a.liveModel}"></span>
+          <span class="badge" th:text="'voice: ' + ${a.voice}"></span><br>
+          <span class="hint">backend <span th:text="${a.backendModel}"></span> · effort <span th:text="${a.reasoningEffort}"></span></span>
+        </td>
+        <td><span class="badge" th:each="t : ${a.tools}" th:text="${t}" style="margin:0 4px 4px 0"></span>
+          <span class="hint" th:if="${a.tools.isEmpty()}">no tools</span></td>
+        <td class="right" style="white-space:nowrap">
+          <a class="btn small outline-primary" th:href="@{/playground(agent=${a.id})}">Call</a>
+          <a class="btn small" th:href="@{/agents/{id}(id=${a.id})}">Edit</a>
+          <form th:action="@{/agents/{id}/delete(id=${a.id})}" method="post" style="display:inline"
+                onsubmit="return confirm('Delete this agent call?')">
+            <button class="btn small danger" type="submit">Delete</button>
+          </form>
+        </td>
+      </tr>
+      </tbody>
+    </table>
+    <div class="empty" th:if="${agents.isEmpty()}">No agent calls yet.</div>
+  </div>
+</main>
+</body>
+</html>

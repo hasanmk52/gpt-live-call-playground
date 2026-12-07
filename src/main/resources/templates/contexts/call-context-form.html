@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: layout(~{::title}, ~{::main}, 'callcontexts', ~{::script})}">
+<head><title>AI Agent Call Context</title></head>
+<body>
+<main class="page">
+<form id="call-context-form" th:action="@{/call-contexts}" th:object="${form}" method="post">
+  <input type="hidden" th:field="*{id}">
+  <div class="page-head">
+    <div>
+      <div class="crumb">AI Agent Call Context / <span th:text="*{id} == null ? 'Create' : 'Edit'">Create</span></div>
+      <h1>AI Agent Call Context</h1>
+      <p>A reusable bundle of context sections and tools. Pick it in any AI Agent Call.</p>
+    </div>
+    <div class="actions">
+      <a class="btn" th:href="@{/call-contexts}">Cancel</a>
+      <button class="btn primary" type="submit">Save</button>
+    </div>
+  </div>
+  <div class="error-banner" th:if="${#fields.hasErrors('*')}">
+    <span th:if="${#fields.hasGlobalErrors()}" th:each="e : ${#fields.globalErrors()}" th:text="${e}"></span>
+    <span th:unless="${#fields.hasGlobalErrors()}">Please fix the highlighted fields.</span>
+  </div>
+
+  <div class="layout-2">
+    <div>
+      <section class="card">
+        <h2>Details</h2>
+        <label for="name">Name <span class="opt">(required)</span></label>
+        <input id="name" type="text" th:field="*{name}">
+        <div class="field-error" th:if="${#fields.hasErrors('name')}" th:errors="*{name}"></div>
+        <label for="description">Description</label>
+        <textarea id="description" th:field="*{description}"></textarea>
+      </section>
+
+      <section class="card focus">
+        <h2>Context sections</h2>
+        <p class="sub">Pick at least one section across the three lists. Each list keeps the order you pick in.</p>
+
+        <div class="os-head"><label>System</label><a th:href="@{/system-contexts/new}">Create system context</a></div>
+        <div class="ordered-select" data-name="systemIds" data-placeholder="Pick system contexts"
+             th:attr="data-options=${systemOptionsJson},data-selected=${#strings.listJoin(form.systemIds, ',')}"
+             th:data-create-url="@{/system-contexts/new}" data-create-label="Create system context"></div>
+
+        <div class="os-head"><label>Customer info</label><a th:href="@{/customer-info-contexts/new}">Create customer info context</a></div>
+        <div class="ordered-select" data-name="customerInfoIds" data-placeholder="Pick customer info contexts"
+             th:attr="data-options=${customerInfoOptionsJson},data-selected=${#strings.listJoin(form.customerInfoIds, ',')}"
+             th:data-create-url="@{/customer-info-contexts/new}" data-create-label="Create customer info context"></div>
+
+        <div class="os-head"><label>FAQ</label><a th:href="@{/faq-contexts/new}">Create FAQ context</a></div>
+        <div class="ordered-select" data-name="faqIds" data-placeholder="Pick FAQ contexts"
+             th:attr="data-options=${faqOptionsJson},data-selected=${#strings.listJoin(form.faqIds, ',')}"
+             th:data-create-url="@{/faq-contexts/new}" data-create-label="Create FAQ context"></div>
+      </section>
+
+      <section class="card">
+        <h2>Backend tools <span class="opt" style="font-weight:400;color:var(--muted);font-size:14px">(optional)</span></h2>
+        <p class="sub">Tools the agent can ask our backend to run during the call, such as looking up a price or saving a complaint.</p>
+        <div class="os-head"><label>Tools</label><a th:href="@{/tools/new}">Create backend tool</a></div>
+        <div class="ordered-select" data-name="toolIds" data-placeholder="Pick backend tools" data-unordered="true"
+             th:attr="data-options=${toolOptionsJson},data-selected=${#strings.listJoin(form.toolIds, ',')}"
+             th:data-create-url="@{/tools/new}" data-create-label="Create backend tool"></div>
+      </section>
+    </div>
+
+    <aside class="aside">
+      <section class="card">
+        <h2>What the agent gets</h2>
+        <p class="sub">Sections go in this order: System, Customer info, then FAQ. Each follows the order you picked it in.</p>
+        <div id="sections-summary"><span class="hint">Nothing picked yet.</span></div>
+        <div class="dashed" style="margin-top:14px">
+          <strong>Tools</strong>
+          <div id="tools-summary"><span class="hint">none</span></div>
+        </div>
+      </section>
+      <section class="card">
+        <h2>Used in</h2>
+        <p class="sub">AI Agent Calls that pick this context.</p>
+        <div th:each="u : ${usedIn}"><a class="subcard" style="display:block;padding:10px 14px;margin-bottom:8px" th:href="@{/agents/{id}(id=${u.id})}" th:text="${u.name}"></a></div>
+        <div class="hint" th:if="${usedIn.isEmpty()}">Not used by any AI Agent Call yet.</div>
+      </section>
+    </aside>
+  </div>
+</form>
+</main>
+<script th:src="@{/js/ordered-select.js}"></script>
+<script th:src="@{/js/call-context-form.js}"></script>
+</body>
+</html>

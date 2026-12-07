@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: layout(~{::title}, ~{::main}, 'system', ~{::script})}">
+<head><title>System context</title></head>
+<body>
+<main class="page">
+<form id="context-form" th:action="@{/system-contexts}" th:object="${form}" method="post">
+  <input type="hidden" th:field="*{id}">
+  <div class="page-head">
+    <div>
+      <div class="crumb">System Context / <span th:text="*{id} == null ? 'Create' : 'Edit'">Create</span></div>
+      <h1>System context</h1>
+      <p>General instructions that apply to every call that uses this section.</p>
+    </div>
+    <div class="actions">
+      <a class="btn" th:href="@{/system-contexts}">Cancel</a>
+      <button class="btn primary" type="submit">Save</button>
+    </div>
+  </div>
+  <div class="error-banner" th:if="${#fields.hasErrors('*')}">Please fix the highlighted fields.</div>
+
+  <div class="layout-2">
+    <div>
+      <section class="card">
+        <h2>Details</h2>
+        <label for="name">Name <span class="opt">(required)</span></label>
+        <input id="name" type="text" th:field="*{name}">
+        <div class="field-error" th:if="${#fields.hasErrors('name')}" th:errors="*{name}"></div>
+        <label for="description">Description</label>
+        <textarea id="description" th:field="*{description}"></textarea>
+      </section>
+
+      <section class="card focus">
+        <h2>Instructions</h2>
+        <p class="sub">What the agent should always do. You can use dynamic variables, which are filled in for each customer.</p>
+        <label for="instructions">Instructions <span class="opt">(required)</span></label>
+        <textarea id="instructions" class="big" th:field="*{instructions}" data-insertable></textarea>
+        <div class="field-error" th:if="${#fields.hasErrors('instructions')}" th:errors="*{instructions}"></div>
+        <label>Insert a dynamic variable</label>
+        <div class="chips">
+          <button type="button" class="chip" th:each="v : ${variables}" th:text="${'{{' + v + '}}'}" th:attr="data-var=${'{{' + v + '}}'}"></button>
+        </div>
+      </section>
+    </div>
+
+    <aside class="aside">
+      <section class="card">
+        <h2>Used in</h2>
+        <p class="sub">Call contexts that include this section. Changing the instructions changes all of them.</p>
+        <div th:each="u : ${usedIn}"><a class="subcard" style="display:block;padding:10px 14px;margin-bottom:8px" th:href="@{/call-contexts/{id}(id=${u.id})}" th:text="${u.name}"></a></div>
+        <div class="hint" th:if="${usedIn.isEmpty()}">Not used by any call context yet.</div>
+      </section>
+    </aside>
+  </div>
+</form>
+</main>
+<script th:src="@{/js/context-forms.js}"></script>
+</body>
+</html>
