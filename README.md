@@ -59,7 +59,7 @@ Nothing secret is stored in this repo. Everything below is supplied through **en
 | Variable | Required? | Purpose |
 |---|---|---|
 | `OPENAI_API_KEY` | **Yes** | Your OpenAI API key (with GPT-Live access). Without it the Playground shows an error banner and calls fail. It stays on the server and is never sent to the browser. |
-| `DB_URL` | No | JDBC URL. Default `jdbc:postgresql://localhost:5432/gpt_live_demo` |
+| `DB_URL` | No | JDBC URL. Default `jdbc:postgresql://localhost:5432/gpt_live_call_playground` |
 | `DB_USERNAME` | No | DB user. Default: your OS user |
 | `DB_PASSWORD` | Only if your DB needs one | DB password. Default: empty |
 | `APP_AUTH_ENABLED` | No | Set `true` to put an HTTP Basic login in front of the whole app (use this when exposing it via a tunnel). Default `false` |
@@ -71,7 +71,7 @@ Nothing secret is stored in this repo. Everything below is supplied through **en
 Run the whole app (backend and UI are one Spring Boot application, so there is nothing separate to start):
 
 ```bash
-createdb gpt_live_demo                      # one-time: Flyway creates the tables and sample data on first start
+createdb gpt_live_call_playground       # one-time: Flyway creates the tables and sample data on first start
 
 export OPENAI_API_KEY=sk-...                # required
 # export DB_USERNAME=... DB_PASSWORD=...    # only if your PostgreSQL needs credentials
@@ -89,19 +89,19 @@ Use `http://localhost:8080` (or HTTPS) so the browser allows the microphone.
 
 ## PostgreSQL setup
 ```bash
-createdb gpt_live_demo
+createdb gpt_live_call_playground
 ```
 Defaults (override with environment variables):
 
 | Variable | Default |
 |---|---|
-| `DB_URL` | `jdbc:postgresql://localhost:5432/gpt_live_demo` |
+| `DB_URL` | `jdbc:postgresql://localhost:5432/gpt_live_call_playground` |
 | `DB_USERNAME` | your OS user (`user.name`) |
 | `DB_PASSWORD` | empty |
 
 If your database needs a password/role, e.g.:
 ```bash
-psql -c "create role gptlive login password 'gptlive'" && createdb -O gptlive gpt_live_demo
+psql -c "create role gptlive login password 'gptlive'" && createdb -O gptlive gpt_live_call_playground
 export DB_USERNAME=gptlive DB_PASSWORD=gptlive
 ```
 Flyway creates the schema and sample data on first start (`V1` schema, `V2` packages/channels/customers/accounts,
@@ -121,7 +121,7 @@ options, defaults, endpoint path).
 
 ## Run from IntelliJ IDEA
 1. Open the folder as a Maven project; set **Project SDK = JDK 25** (File ▸ Project Structure).
-2. Run configuration: **Spring Boot** ▸ main class `com.example.gptlivedemo.GptLiveDemoApplication`.
+2. Run configuration: **Spring Boot** ▸ main class `com.example.gptlivecallplayground.GptLiveCallPlaygroundApplication`.
 3. In *Modify options ▸ Environment variables* add `OPENAI_API_KEY=sk-...` (and `DB_*` if needed).
 4. Run (or Debug) and open <http://localhost:8080>.
 
@@ -132,7 +132,7 @@ Command line alternative: `./mvnw spring-boot:run`.
   and any `ToolHandler.execute`.
 - The **Debug / Event panel** shows every event: session lifecycle, delegated `response.event → …`, tool calls with
   arguments/result/duration, and errors. `/debug` keeps the history in PostgreSQL (`session_event`, `tool_execution`).
-- Set `logging.level.com.example.gptlivedemo=DEBUG` for more server logging.
+- Set `logging.level.com.example.gptlivecallplayground=DEBUG` for more server logging.
 - Prompt logging is ON by default via `logging.level.gptlive.prompts=DEBUG` in `application.yaml` (set it to INFO to turn it off): it prints the exact voice
   instructions, backend instructions and tool list sent to OpenAI for each new call. The full request body is also always stored in
   the Debug panel / `session_event` as `POST /v1/live/sessions`.

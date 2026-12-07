@@ -9,10 +9,10 @@
         <relativePath/> <!-- lookup parent from repository -->
     </parent>
     <groupId>com.example</groupId>
-    <artifactId>gpt-live-demo</artifactId>
+    <artifactId>gpt-live-call-playground</artifactId>
     <version>0.0.1-SNAPSHOT</version>
-    <name>gpt-live-demo</name>
-    <description>gpt-live-demo</description>
+    <name>gpt-live-call-playground</name>
+    <description>gpt-live-call-playground</description>
     <url/>
     <licenses>
         <license/>

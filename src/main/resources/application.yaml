@@ -1,8 +1,8 @@
 spring:
   application:
-    name: gpt-live-demo
+    name: gpt-live-call-playground
   datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:5432/gpt_live_demo}
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/gpt_live_call_playground}
     username: ${DB_USERNAME:${user.name}}
     password: ${DB_PASSWORD:}
   jpa:
@@ -55,7 +55,7 @@ openai:
 
 logging:
   level:
-    com.example.gptlivedemo: INFO
+    com.example.gptlivecallplayground: INFO
     # prints the exact voice/backend instructions and tools sent to OpenAI for every new call (contains customer data);
     # set to INFO to turn off
     gptlive.prompts: DEBUG
