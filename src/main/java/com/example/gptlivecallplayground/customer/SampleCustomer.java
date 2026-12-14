@@ -23,6 +23,8 @@ public class SampleCustomer {
     private String subscriptionStatus;
     private LocalDate expiryDate;
     private String accountNumber;
+    /** The caller's phone number; a lookup can ask for it as the context input {@code msisdn}. */
+    private String msisdn;
 
     protected SampleCustomer() {
     }
@@ -44,6 +46,7 @@ public class SampleCustomer {
     public String getSubscriptionStatus() { return subscriptionStatus; }
     public LocalDate getExpiryDate() { return expiryDate; }
     public String getAccountNumber() { return accountNumber; }
+    public String getMsisdn() { return msisdn; }
 
     public long daysRemaining(LocalDate today) {
         return ChronoUnit.DAYS.between(today, expiryDate);

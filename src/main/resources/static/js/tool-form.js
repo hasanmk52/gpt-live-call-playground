@@ -12,10 +12,10 @@
     list.insertAdjacentHTML('beforeend', document.getElementById('param-template').innerHTML.replaceAll('__i__', list.children.length));
     reindex();
     list.lastElementChild.querySelector('input').focus();
-    refresh();
+    update();
   });
   list.addEventListener('click', e => {
-    if (e.target.matches('[data-remove-param]')) { e.target.closest('.param').remove(); reindex(); refresh(); }
+    if (e.target.matches('[data-remove-param]')) { e.target.closest('.param').remove(); reindex(); update(); }
   });
   form.querySelectorAll('input[name=toolType]').forEach(r => r.addEventListener('change', () => {
     form.querySelectorAll('.radios .radio').forEach(l => l.classList.toggle('selected', l.querySelector('input').checked));
@@ -43,7 +43,38 @@
     params.forEach(p => { args[p.name] = p.allowed.length ? p.allowed[0] : EXAMPLE[p.type]; });
     document.getElementById('preview-sends').textContent = JSON.stringify({ tool: name, arguments: args }, null, 2);
   }
-  form.addEventListener('input', refresh);
-  form.addEventListener('change', refresh);
-  refresh();
+  // What the selected lookup needs, next to the parameters: model inputs must have a parameter of the same name.
+  const lookupInputs = JSON.parse(document.getElementById('lookup-inputs').dataset.lookups || '{}');
+  const inputsBox = document.getElementById('lookup-inputs-list');
+  function badge(kind, text) {
+    const b = document.createElement('span');
+    b.className = 'badge ' + kind;
+    b.textContent = text;
+    return b;
+  }
+  function renderLookupInputs() {
+    const id = (document.getElementById('lookupId') || {}).value;
+    const inputs = id ? (lookupInputs[id] || []) : null;
+    const names = new Set([...list.querySelectorAll('.param [name$=".name"]')].map(el => el.value.trim()).filter(Boolean));
+    inputsBox.replaceChildren();
+    if (inputs === null) { inputsBox.textContent = 'No lookup selected: the agent will not be offered this tool.'; return; }
+    if (!inputs.length) { inputsBox.textContent = 'This lookup needs no inputs.'; return; }
+    inputs.forEach(input => {
+      const row = document.createElement('div');
+      row.style.margin = '6px 0';
+      const code = document.createElement('span');
+      code.className = 'mono';
+      code.textContent = input.name + ' ';
+      row.append(code);
+      if (input.context) row.append(badge('ok', 'from call'));
+      else if (names.has(input.name)) row.append(badge('ok', 'matches parameter'));
+      else row.append(badge('warn', 'no matching parameter'));
+      inputsBox.append(row);
+    });
+  }
+
+  function update() { refresh(); renderLookupInputs(); }
+  form.addEventListener('input', update);
+  form.addEventListener('change', update);
+  update();
 })();

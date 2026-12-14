@@ -8,45 +8,36 @@ import java.util.List;
 
 import static com.example.gptlivecallplayground.tools.ToolTestSupport.*;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class ToolRegistryTest {
-    private final ToolHandler alpha = handler("alpha", a -> MAPPER.createObjectNode());
-    private final ToolHandler beta = handler("beta", a -> MAPPER.createObjectNode());
 
     @Test
-    void exposesOnlyEnabledDefinitionsThatHaveAHandler() {
-        ToolDefinition withHandler = definition("alpha");
+    void exposesOnlyEnabledDefinitionsThatHaveALookup() {
+        ToolDefinition withLookup = definition("alpha");
         ToolDefinition disabled = definition("beta", PACKAGE_SCHEMA, false);
-        ToolDefinition noHandler = definition("gamma");
-        ToolRegistry registry = registry(List.of(withHandler, disabled, noHandler), alpha, beta);
+        ToolDefinition noLookup = definitionWithoutLookup("gamma");
+        ToolRegistry registry = registry(List.of(withLookup, disabled, noLookup));
 
-        assertThat(registry.exposedTools()).containsExactly(withHandler);
-        assertThat(registry.isExposed(noHandler)).isFalse();
+        assertThat(registry.exposedTools()).containsExactly(withLookup);
+        assertThat(registry.isExposed(noLookup)).isFalse();
         assertThat(registry.isExposed(disabled)).isFalse();
     }
 
     @Test
-    void resolveReturnsEmptyForUnknownDisabledOrHandlerlessTools() {
-        ToolRegistry registry = registry(List.of(definition("alpha"), definition("beta", PACKAGE_SCHEMA, false), definition("gamma")), alpha, beta);
+    void resolveReturnsEmptyForUnknownOrDisabledToolsAndCarriesTheLookupId() {
+        ToolRegistry registry = registry(List.of(definition("alpha"), definition("beta", PACKAGE_SCHEMA, false), definitionWithoutLookup("gamma")));
 
-        assertThat(registry.resolve("alpha")).isPresent();
+        assertThat(registry.resolve("alpha")).get().extracting(ResolvedTool::lookupId).isEqualTo(LOOKUP_ID);
         assertThat(registry.resolve("beta")).as("disabled").isEmpty();
-        assertThat(registry.resolve("gamma")).as("no handler").isEmpty();
+        assertThat(registry.resolve("gamma")).as("enabled, but no lookup").get().extracting(ResolvedTool::lookupId).isNull();
         assertThat(registry.resolve("missing")).isEmpty();
     }
 
     @Test
-    void rejectsDuplicateHandlers() {
-        assertThatThrownBy(() -> registry(List.of(), alpha, handler("alpha", a -> a)))
-                .isInstanceOf(IllegalStateException.class).hasMessageContaining("Duplicate tool handler");
-    }
-
-    @Test
-    void buildsResponsesFunctionToolsAndDropsToolsWithoutHandler() {
+    void buildsResponsesFunctionToolsAndDropsToolsWithoutALookup() {
         ToolDefinition alphaDef = definition("alpha");
-        ToolDefinition orphan = definition("gamma");
-        ToolRegistry registry = registry(List.of(alphaDef, orphan), alpha);
+        ToolDefinition orphan = definitionWithoutLookup("gamma");
+        ToolRegistry registry = registry(List.of(alphaDef, orphan));
 
         List<ObjectNode> tools = registry.responsesTools(List.of(alphaDef, orphan));
 

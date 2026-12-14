@@ -1,5 +1,6 @@
 package com.example.gptlivecallplayground.live;
 
+import com.example.gptlivecallplayground.lookup.LookupContext;
 import com.example.gptlivecallplayground.tools.ToolExecutor;
 import com.example.gptlivecallplayground.tools.ToolResult;
 import org.slf4j.Logger;
@@ -16,6 +17,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BiConsumer;
 
 /**
@@ -29,6 +31,9 @@ import java.util.function.BiConsumer;
  * <p>For every call: execute the Java tool, send {@code response.item.create(function_call_output)}. Once the
  * backend response has completed and every call it made has an output, send exactly one {@code response.create}
  * to resume the delegation. If the resumed response makes more calls the cycle repeats.
+ *
+ * <p>A call may run at most {@code maxToolCalls} lookups; past that the model is told {@code limit_reached} (the output
+ * is still sent, so the cycle continues). Results that arrive after the session closed are dropped.
  */
 public class DelegationEventProcessor {
     private static final Logger log = LoggerFactory.getLogger(DelegationEventProcessor.class);
@@ -37,6 +42,8 @@ public class DelegationEventProcessor {
     private final String sessionId;
     private final Set<String> allowedTools;
     private final ToolExecutor executor;
+    private final LookupContext context;
+    private final int maxToolCalls;
     private final EventSender sender;
     private final EventLog eventLog;
     private final ToolExecutionLog executions;
@@ -47,6 +54,8 @@ public class DelegationEventProcessor {
     private final Set<String> seenEventIds = Collections.synchronizedSet(new LinkedHashSet<>());
     private final Set<String> handledCalls = ConcurrentHashMap.newKeySet();
     private final Map<String, Cycle> cycles = new ConcurrentHashMap<>();
+    private final AtomicInteger executedCalls = new AtomicInteger();
+    private volatile boolean closed;
 
     /** Bookkeeping for one delegation: the calls of the current backend response and whether it finished. */
     private static final class Cycle {
@@ -56,11 +65,13 @@ public class DelegationEventProcessor {
     }
 
     public DelegationEventProcessor(String sessionId, Set<String> allowedTools, ToolExecutor executor,
-                                    EventSender sender, EventLog eventLog, ToolExecutionLog executions,
+                                    LookupContext context, int maxToolCalls, EventSender sender, EventLog eventLog, ToolExecutionLog executions,
                                     Executor workers, JsonMapper mapper, BiConsumer<String, Integer> onSessionClosed) {
         this.sessionId = sessionId;
         this.allowedTools = Set.copyOf(allowedTools);
         this.executor = executor;
+        this.context = context;
+        this.maxToolCalls = maxToolCalls;
         this.sender = sender;
         this.eventLog = eventLog;
         this.executions = executions;
@@ -96,6 +107,7 @@ public class DelegationEventProcessor {
                 case "session.closed" -> {
                     log.info("[{}] session.closed reason={} seconds={}", sessionId, event.path("reason").asString(""),
                             event.path("usage").path("seconds").asString(""));
+                    closed = true;
                     log(event, EventLog.SESSION, type, null, "Session closed: " + event.path("reason").asString(""));
                     onSessionClosed.accept(event.path("reason").asString(""),
                             event.path("usage").path("seconds").isNumber() ? event.path("usage").path("seconds").asInt() : null);
@@ -199,9 +211,15 @@ public class DelegationEventProcessor {
                 return;
             }
             long started = System.nanoTime();
-            ToolResult result = executor.execute(name, arguments, allowedTools);
+            ToolResult result = executedCalls.incrementAndGet() > maxToolCalls
+                    ? executor.error("limit_reached", "This call has reached its limit of " + maxToolCalls + " lookups.")
+                    : executor.execute(name, arguments, allowedTools, context);
             long millis = (System.nanoTime() - started) / 1_000_000;
             executions.finish(sessionId, callId, result, millis);
+            if (closed) {
+                log.debug("[{}] session closed before the result of {} ({}) arrived; dropping it", sessionId, name, callId);
+                return;
+            }
             log.info("[{}] tool {} -> {} in {} ms: {}", sessionId, name, result.ok() ? "OK" : "ERROR(" + result.errorCode() + ")",
                     millis, abbreviate(result.outputJson(), 300));
 
@@ -241,7 +259,7 @@ public class DelegationEventProcessor {
     private void maybeContinue(String delegationId) {
         Cycle cycle = cycle(delegationId);
         synchronized (cycle) {
-            if (!cycle.completed || cycle.pending > 0 || cycle.calls == 0) {
+            if (closed || !cycle.completed || cycle.pending > 0 || cycle.calls == 0) {
                 return;
             }
             cycle.completed = false;

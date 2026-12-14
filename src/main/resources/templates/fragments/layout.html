@@ -22,7 +22,8 @@
     <a th:href="@{/system-contexts}" th:classappend="${active == 'system'} ? 'active'">System Context</a>
     <a th:href="@{/customer-info-contexts}" th:classappend="${active == 'customerinfo'} ? 'active'">Customer Info Context</a>
     <a th:href="@{/faq-contexts}" th:classappend="${active == 'faq'} ? 'active'">FAQ Context</a>
-    <a th:href="@{/tools}" th:classappend="${active == 'tools'} ? 'active'">Backend tools</a>
+    <a th:href="@{/tools}" th:classappend="${active == 'tools'} ? 'active'">AI Agent Call Tools</a>
+    <a th:href="@{/lookups}" th:classappend="${active == 'lookups'} ? 'active'">AI Agent Lookups</a>
   </nav>
   <div class="page" th:replace="${content}">content</div>
 </div>

@@ -7,6 +7,8 @@ import com.example.gptlivecallplayground.config.OpenAiProperties;
 import com.example.gptlivecallplayground.context.ResolvedCall;
 import com.example.gptlivecallplayground.customer.SampleCustomer;
 import com.example.gptlivecallplayground.customer.SampleCustomerRepository;
+import com.example.gptlivecallplayground.lookup.AIAgentLookupProperties;
+import com.example.gptlivecallplayground.lookup.LookupExecutor;
 import com.example.gptlivecallplayground.tools.ToolDefinition;
 import com.example.gptlivecallplayground.tools.ToolRegistry;
 import org.junit.jupiter.api.Test;
@@ -50,15 +52,16 @@ class LiveSessionConfigTest {
 
     private LiveSessionService service(ToolRegistry registry) {
         return new LiveSessionService(mock(AgentCallService.class), new PromptAssembler(Clock.systemUTC(), properties), registry,
-                executor(registry), mock(LiveSessionClient.class), properties, mock(EventLog.class),
-                mock(ToolExecutionLog.class), mock(JdbcClient.class), mock(SampleCustomerRepository.class), MAPPER);
+                executor(registry, mock(LookupExecutor.class)), mock(LiveSessionClient.class), properties, mock(EventLog.class),
+                mock(ToolExecutionLog.class), mock(JdbcClient.class), mock(SampleCustomerRepository.class),
+                new AIAgentLookupProperties(List.of("default"), List.of(), 20, 1_048_576), MAPPER);
     }
 
     @Test
     void buildsResponsesDelegationSessionWithBackendTools() {
         ToolDefinition exposed = definition("list_package_channels");
-        ToolDefinition orphan = definition("no_handler_tool");
-        ToolRegistry registry = registry(List.of(exposed, orphan), handler("list_package_channels", a -> a));
+        ToolDefinition orphan = definitionWithoutLookup("no_lookup_tool");
+        ToolRegistry registry = registry(List.of(exposed, orphan));
 
         JsonNode session = service(registry).buildSessionConfig(agent("auto", "low"), call(List.of(exposed, orphan)), customer, List.of(exposed, orphan));
 
@@ -83,8 +86,8 @@ class LiveSessionConfigTest {
     }
 
     @Test
-    void omitsToolSettingsWhenNoToolHasAHandler() {
-        ToolDefinition orphan = definition("no_handler_tool");
+    void omitsToolSettingsWhenNoToolHasALookup() {
+        ToolDefinition orphan = definitionWithoutLookup("no_lookup_tool");
         ToolRegistry registry = registry(List.of(orphan));
 
         JsonNode responses = service(registry).buildSessionConfig(agent("auto", ""), call(List.of(orphan)), customer, List.of(orphan)).path("delegation").path("responses");

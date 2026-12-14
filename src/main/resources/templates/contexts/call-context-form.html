@@ -54,12 +54,12 @@
       </section>
 
       <section class="card">
-        <h2>Backend tools <span class="opt" style="font-weight:400;color:var(--muted);font-size:14px">(optional)</span></h2>
+        <h2>AI Agent Call Tools <span class="opt" style="font-weight:400;color:var(--muted);font-size:14px">(optional)</span></h2>
         <p class="sub">Tools the agent can ask our backend to run during the call, such as looking up a price or saving a complaint.</p>
-        <div class="os-head"><label>Tools</label><a th:href="@{/tools/new}">Create backend tool</a></div>
-        <div class="ordered-select" data-name="toolIds" data-placeholder="Pick backend tools" data-unordered="true"
+        <div class="os-head"><label>Tools</label><a th:href="@{/tools/new}">Create AI agent call tool</a></div>
+        <div class="ordered-select" data-name="toolIds" data-placeholder="Pick AI agent call tools" data-unordered="true"
              th:attr="data-options=${toolOptionsJson},data-selected=${#strings.listJoin(form.toolIds, ',')}"
-             th:data-create-url="@{/tools/new}" data-create-label="Create backend tool"></div>
+             th:data-create-url="@{/tools/new}" data-create-label="Create AI agent call tool"></div>
       </section>
     </div>
 

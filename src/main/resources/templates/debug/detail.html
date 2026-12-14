@@ -14,10 +14,12 @@
   <section class="card">
     <h2>Tool executions</h2>
     <table th:if="${!toolRows.isEmpty()}">
-      <thead><tr><th>Tool</th><th>Call ID</th><th>Arguments</th><th>Result</th><th>Status</th><th>ms</th></tr></thead>
+      <thead><tr><th>Tool</th><th>Lookup</th><th>Call ID</th><th>Arguments</th><th>Result</th><th>Status</th><th>ms</th></tr></thead>
       <tbody>
       <tr th:each="t : ${toolRows}">
         <td class="mono" th:text="${t.tool}"></td>
+        <td><span th:if="${t.lookupId != null}"><span class="mono" th:text="'#' + ${t.lookupId}"></span>
+          <span th:text="${t.lookupName}"></span></span><span class="opt" th:if="${t.lookupId == null}">–</span></td>
         <td class="mono" th:text="${t.callId}"></td>
         <td><pre class="block" th:text="${t.arguments}"></pre></td>
         <td><pre class="block" th:text="${t.result}"></pre></td>

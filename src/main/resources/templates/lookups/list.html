@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: layout(~{::title}, ~{::main}, 'lookups', ~{})}">
+<head><title>AI Agent Lookups</title></head>
+<body>
+<main class="page">
+  <div class="page-head">
+    <div>
+      <div class="crumb">AI Agent Lookups</div>
+      <h1>AI Agent Lookups</h1>
+      <p>How an AI agent call tool gets its answer: an API URL (GET, outputs picked with a JsonPath) or SQL (a SELECT on a data source,
+        outputs are columns of the first row). A tool selects one lookup, so a new integration needs no Java.</p>
+    </div>
+    <div class="actions"><a class="btn primary" th:href="@{/lookups/new}">New lookup</a></div>
+  </div>
+  <div class="flash" th:if="${flash}" th:text="${flash}"></div>
+  <div class="error-banner" th:if="${flashError}" th:text="${flashError}"></div>
+  <div class="card">
+    <table th:if="${!rows.isEmpty()}">
+      <thead><tr><th>Name</th><th>Type</th><th>Source</th><th>Inputs</th><th>Used by</th><th class="right">Actions</th></tr></thead>
+      <tbody>
+      <tr th:each="r : ${rows}">
+        <td><strong th:text="${r.lookup.name}"></strong><div class="hint" th:text="${r.lookup.description}"></div></td>
+        <td><span class="badge ok" th:text="${r.lookup.lookupType.label()}"></span></td>
+        <td class="mono" th:text="${r.target}"></td>
+        <td>
+          <div th:each="i : ${r.inputs}" style="margin:2px 0">
+            <span class="mono" th:text="${i.name}"></span>
+            <span class="badge warn" th:if="${i.context}">from call</span>
+          </div>
+          <span class="hint" th:if="${r.inputs.isEmpty()}">none</span>
+        </td>
+        <td>
+          <span class="badge" th:each="n : ${r.usedBy}" th:text="${n}" style="margin-right:4px"></span>
+          <span class="hint" th:if="${r.usedBy.isEmpty()}">not used yet</span>
+        </td>
+        <td class="right" style="white-space:nowrap">
+          <a class="btn small" th:href="@{/lookups/{id}(id=${r.lookup.id})}">Edit</a>
+          <form th:action="@{/lookups/{id}/delete(id=${r.lookup.id})}" method="post" style="display:inline"
+                onsubmit="return confirm('Delete this lookup?')">
+            <button class="btn small danger" type="submit">Delete</button>
+          </form>
+        </td>
+      </tr>
+      </tbody>
+    </table>
+    <div class="empty" th:if="${rows.isEmpty()}">No lookups yet.</div>
+  </div>
+</main>
+</body>
+</html>

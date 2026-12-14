@@ -5,48 +5,31 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
-import java.util.*;
+import java.util.Collection;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Optional;
 
 /**
- * Maps tool definitions stored in PostgreSQL to Java handlers. Only definitions that are enabled AND have a handler
- * are ever exposed to GPT-Live or executed.
+ * Tool definitions stored in PostgreSQL. A tool is only exposed to GPT-Live (and only executed) when it is enabled AND
+ * has an AI Agent Lookup selected; the lookup says how its answer is obtained.
  */
 @Component
 public class ToolRegistry {
 
-    private final Map<String, ToolHandler> handlers;
     private final ToolDefinitionRepository repository;
     private final JsonMapper mapper;
 
-    public ToolRegistry(List<ToolHandler> handlerBeans, ToolDefinitionRepository repository, JsonMapper mapper) {
-        Map<String, ToolHandler> byName = new LinkedHashMap<>();
-        for (ToolHandler handler : handlerBeans) {
-            if (byName.put(handler.toolName(), handler) != null) {
-                throw new IllegalStateException("Duplicate tool handler for '" + handler.toolName() + "'");
-            }
-        }
-        this.handlers = Collections.unmodifiableMap(byName);
+    public ToolRegistry(ToolDefinitionRepository repository, JsonMapper mapper) {
         this.repository = repository;
         this.mapper = mapper;
     }
 
-    public boolean hasHandler(String toolName) {
-        return handlers.containsKey(toolName);
-    }
-
-    public Set<String> handlerNames() {
-        return handlers.keySet();
-    }
-
-    /** Resolves an enabled definition with a handler; empty when unknown, disabled or without handler. */
+    /** Resolves an enabled definition; empty when unknown or disabled. {@code lookupId} is null when it has no lookup. */
     public Optional<ResolvedTool> resolve(String toolName) {
-        ToolHandler handler = handlers.get(toolName);
-        if (handler == null) {
-            return Optional.empty();
-        }
         return repository.findByTechnicalName(toolName)
                 .filter(ToolDefinition::isEnabled)
-                .map(definition -> new ResolvedTool(definition, handler));
+                .map(definition -> new ResolvedTool(definition, definition.getLookupId()));
     }
 
     /** All definitions that can actually be used right now. */
@@ -55,10 +38,10 @@ public class ToolRegistry {
     }
 
     public boolean isExposed(ToolDefinition definition) {
-        return definition.isEnabled() && handlers.containsKey(definition.getTechnicalName());
+        return definition.isEnabled() && definition.getLookupId() != null;
     }
 
-    /** Builds the Responses-API function tool list for the given selection, dropping anything without a handler. */
+    /** Builds the Responses-API function tool list for the given selection, dropping anything without a lookup. */
     public List<ObjectNode> responsesTools(Collection<ToolDefinition> selected) {
         return selected.stream()
                 .filter(this::isExposed)

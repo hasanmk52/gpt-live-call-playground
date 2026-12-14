@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/layout :: layout(~{::title}, ~{::main}, 'lookups', ~{::script})}">
+<head><title>AI Agent Lookup</title></head>
+<body>
+<main class="page">
+<form th:action="@{/lookups}" th:object="${form}" method="post" id="lookup-form">
+  <input type="hidden" th:field="*{id}">
+  <!-- the type cannot change after create: radios are disabled, the stored type is posted instead -->
+  <input type="hidden" name="type" th:if="${existing}" th:value="${form.type}">
+  <div class="page-head">
+    <div>
+      <div class="crumb">AI Agent Lookups / <span th:text="${existing} ? 'Edit' : 'Create'">Create</span></div>
+      <h1>AI Agent Lookup</h1>
+      <p>Says how an AI agent call tool gets its answer. Tools select a lookup; the same definition runs on every call.</p>
+    </div>
+    <div class="actions">
+      <a class="btn" th:href="@{/lookups}">Cancel</a>
+      <button class="btn primary" type="submit">Save</button>
+    </div>
+  </div>
+  <div class="error-banner" th:if="${#fields.hasErrors('*')}">Please fix the highlighted fields.</div>
+
+  <div class="layout-2">
+    <div>
+      <section class="card">
+        <h2>Details</h2>
+        <label for="name">Name <span class="opt">(required, unique)</span></label>
+        <input id="name" type="text" th:field="*{name}">
+        <div class="field-error" th:if="${#fields.hasErrors('name')}" th:errors="*{name}"></div>
+        <label for="description">Description</label>
+        <textarea id="description" th:field="*{description}"></textarea>
+        <label>Type</label>
+        <div class="radios">
+          <label class="radio"><input type="radio" name="type" value="URL_GET" th:checked="${form.type == null or form.type.name() == 'URL_GET'}" th:disabled="${existing}"> API URL (GET)</label>
+          <label class="radio"><input type="radio" name="type" value="SQL" th:checked="${form.type != null and form.type.name() == 'SQL'}" th:disabled="${existing}"> SQL (SELECT on a data source)</label>
+        </div>
+        <div class="hint" th:if="${existing}">The type cannot be changed after saving.</div>
+        <div class="field-error" th:if="${#fields.hasErrors('type')}" th:errors="*{type}"></div>
+        <label for="timeoutMs">Timeout (ms)</label>
+        <input id="timeoutMs" type="number" th:field="*{timeoutMs}" min="100" max="8000" step="100" style="max-width:160px">
+        <div class="hint">100 to 8000. If the lookup does not answer in time, the agent is told it timed out.</div>
+        <div class="field-error" th:if="${#fields.hasErrors('timeoutMs')}" th:errors="*{timeoutMs}"></div>
+      </section>
+
+      <section class="card focus" id="section-url">
+        <h2>URL</h2>
+        <p class="sub">Placeholders like <span class="mono">{account_number}</span> are filled in, URL-encoded, when the lookup runs.
+          They are allowed in the path and query only, never in the scheme, host or port.</p>
+        <label for="urlTemplate">URL template</label>
+        <input id="urlTemplate" class="mono" type="text" th:field="*{urlTemplate}"
+               placeholder="https://billing.example.com/accounts/{account_number}/balance?customer={customerId}">
+        <div class="field-error" th:if="${#fields.hasErrors('urlTemplate')}" th:errors="*{urlTemplate}"></div>
+
+        <label style="margin-top:18px">Request headers</label>
+        <div class="field-error" th:if="${#fields.hasErrors('headers')}" th:errors="*{headers}"></div>
+        <div id="header-list">
+          <div class="subcard header" th:each="h, st : *{headers}">
+            <div class="subcard-head"><strong class="header-title">Header <span th:text="${st.index + 1}"></span></strong>
+              <button type="button" class="btn small" data-remove-header>Remove</button></div>
+            <div class="row">
+              <div><label>Name</label><input class="mono" type="text" th:field="*{headers[__${st.index}__].name}">
+                <div class="field-error" th:if="${#fields.hasErrors('headers[__${st.index}__].name')}" th:errors="*{headers[__${st.index}__].name}"></div></div>
+              <div><label>Value</label>
+                <input class="mono" th:type="${h.secret} ? 'password' : 'text'" autocomplete="off"
+                       th:field="*{headers[__${st.index}__].value}" th:attr="placeholder=${h.secret} ? '••••••' : ''">
+                <div class="hint" th:if="${h.secret and h.valueSet}">Value set. Leave empty to keep the stored value.</div>
+                <div class="field-error" th:if="${#fields.hasErrors('headers[__${st.index}__].value')}" th:errors="*{headers[__${st.index}__].value}"></div></div>
+            </div>
+            <label class="radio" style="margin-top:12px;border:0;padding-left:0"><input type="checkbox" data-secret th:field="*{headers[__${st.index}__].secret}"> Secret (write-only: never shown again, never logged)</label>
+          </div>
+        </div>
+        <button type="button" class="btn outline-primary" id="add-header">+ Add header</button>
+        <template id="header-template">
+          <div class="subcard header">
+            <div class="subcard-head"><strong class="header-title">Header</strong>
+              <button type="button" class="btn small" data-remove-header>Remove</button></div>
+            <div class="row">
+              <div><label>Name</label><input class="mono" type="text" name="headers[__i__].name"></div>
+              <div><label>Value</label><input class="mono" type="text" autocomplete="off" name="headers[__i__].value"></div>
+            </div>
+            <label class="radio" style="margin-top:12px;border:0;padding-left:0"><input type="checkbox" data-secret name="headers[__i__].secret" value="true"> Secret (write-only: never shown again, never logged)</label>
+          </div>
+        </template>
+      </section>
+
+      <section class="card focus" id="section-sql">
+        <h2>SQL</h2>
+        <p class="sub">One read-only SELECT (or WITH) statement. Inputs are named binds like <span class="mono">:account_number</span>.
+          The query runs in a read-only transaction.</p>
+        <label for="dataSource">Data source</label>
+        <select id="dataSource" th:field="*{dataSource}" style="max-width:260px">
+          <option th:each="d : ${dataSources}" th:value="${d}" th:text="${d}"></option>
+        </select>
+        <div class="hint">The only data source here is the playground's own database.</div>
+        <div class="field-error" th:if="${#fields.hasErrors('dataSource')}" th:errors="*{dataSource}"></div>
+        <label for="sqlQuery">SQL</label>
+        <textarea id="sqlQuery" class="mono big" th:field="*{sqlQuery}"
+                  placeholder="SELECT a.balance AS balance FROM demo_account a WHERE a.account_no = :account_number"></textarea>
+        <div class="field-error" th:if="${#fields.hasErrors('sqlQuery')}" th:errors="*{sqlQuery}"></div>
+      </section>
+
+      <section class="card">
+        <h2>Outputs</h2>
+        <p class="sub" id="outputs-help">What the lookup returns to the agent. Each output has a name and where to find it.</p>
+        <div class="field-error" th:if="${#fields.hasErrors('outputs')}" th:errors="*{outputs}"></div>
+        <div id="output-list">
+          <div class="subcard output" th:each="o, st : *{outputs}">
+            <div class="subcard-head"><strong class="output-title">Output <span th:text="${st.index + 1}"></span></strong>
+              <button type="button" class="btn small" data-remove-output>Remove</button></div>
+            <div class="row">
+              <div><label>Name</label><input class="mono" type="text" th:field="*{outputs[__${st.index}__].name}">
+                <div class="field-error" th:if="${#fields.hasErrors('outputs[__${st.index}__].name')}" th:errors="*{outputs[__${st.index}__].name}"></div></div>
+              <div><label class="path-label">Path</label><input class="mono" type="text" th:field="*{outputs[__${st.index}__].path}">
+                <div class="field-error" th:if="${#fields.hasErrors('outputs[__${st.index}__].path')}" th:errors="*{outputs[__${st.index}__].path}"></div></div>
+            </div>
+          </div>
+        </div>
+        <button type="button" class="btn outline-primary" id="add-output">+ Add output</button>
+        <template id="output-template">
+          <div class="subcard output">
+            <div class="subcard-head"><strong class="output-title">Output</strong>
+              <button type="button" class="btn small" data-remove-output>Remove</button></div>
+            <div class="row">
+              <div><label>Name</label><input class="mono" type="text" name="outputs[__i__].name"></div>
+              <div><label class="path-label">Path</label><input class="mono" type="text" name="outputs[__i__].path"></div>
+            </div>
+          </div>
+        </template>
+      </section>
+    </div>
+
+    <aside class="aside">
+      <section class="card">
+        <h2>Inputs</h2>
+        <p class="sub" th:if="${!existing}">Found after you save: the <span class="mono">{placeholders}</span> of the URL or the
+          <span class="mono">:binds</span> of the SQL.</p>
+        <div th:if="${existing}">
+          <div th:each="i : ${inputs}" style="margin:6px 0">
+            <span class="mono" th:text="${i.name}"></span>
+            <span class="badge warn" th:if="${i.context}">from call</span>
+          </div>
+          <div class="hint" th:if="${inputs.isEmpty()}">This lookup needs no inputs.</div>
+          <div class="hint" style="margin-top:8px"><span class="badge warn">from call</span> inputs
+            (<span class="mono">customerId</span>, <span class="mono">msisdn</span>) are filled from the call, never by the model.
+            A tool needs a parameter for every other input.</div>
+        </div>
+        <h2 style="margin-top:22px">Used by</h2>
+        <div th:each="n : ${usedIn}"><div class="subcard" style="padding:10px 14px"><strong th:text="${n}"></strong></div></div>
+        <div class="hint" th:if="${usedIn.isEmpty()}">Not used by any tool yet.</div>
+      </section>
+
+      <section class="card" th:if="${existing}" id="test-panel" th:attr="data-lookup-id=${form.id}">
+        <h2>Test</h2>
+        <p class="sub">Runs the saved lookup the same way a call does.</p>
+        <label for="test-customer">Customer on the call</label>
+        <select id="test-customer">
+          <option th:each="c : ${customers}" th:value="${c.id}" th:text="${c.label}"
+                  th:attr="data-msisdn=${c.msisdn},data-account=${c.accountNumber},data-package=${c.packageName}"></option>
+        </select>
+        <div th:each="i : ${inputs}">
+          <label th:text="${i.name} + (${i.context} ? ' (from call)' : '')"></label>
+          <input class="mono" type="text" th:attr="data-input=${i.name},data-context=${i.context}">
+        </div>
+        <div style="margin-top:14px"><button type="button" class="btn primary" id="test-run">Run</button></div>
+        <div class="dashed" style="margin-top:14px"><pre class="block" id="test-result">Press Run.</pre></div>
+      </section>
+    </aside>
+  </div>
+</form>
+</main>
+<script th:src="@{/js/lookup-form.js}"></script>
+</body>
+</html>

@@ -53,7 +53,7 @@ a { color: var(--primary-ink); }
 label { display: block; font-weight: 600; margin: 14px 0 6px; font-size: 14px; }
 label .opt { font-weight: 400; color: var(--muted); }
 .hint { color: var(--muted); font-size: 13px; margin-top: 6px; }
-input[type=text], input[type=number], textarea, select {
+input[type=text], input[type=number], input[type=password], textarea, select {
   width: 100%; border: 1px solid #b9bdcc; border-radius: 8px; padding: 10px 12px; font: inherit; background: #fff; color: var(--ink); }
 input:focus, textarea:focus, select:focus { outline: 2px solid var(--primary); outline-offset: 0; border-color: var(--primary); }
 input[readonly] { background: #f3f4f8; color: #4a5160; }

@@ -5,6 +5,7 @@ import com.example.gptlivecallplayground.agent.AgentCallService;
 import com.example.gptlivecallplayground.agent.ResolvedAgent;
 import com.example.gptlivecallplayground.context.*;
 import com.example.gptlivecallplayground.customer.SampleCustomer;
+import com.example.gptlivecallplayground.lookup.LookupContext;
 import com.example.gptlivecallplayground.customer.SampleCustomerRepository;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
@@ -49,7 +50,7 @@ class GptLiveCallPlaygroundApplicationTests {
     }
 
     @Test
-    void seededToolsAreExposedBecauseTheyHaveHandlers() {
+    void seededToolsAreExposedBecauseTheyHaveLookups() {
         assertThat(registry.exposedTools()).extracting(ToolDefinition::getTechnicalName)
                 .containsExactlyInAnyOrder("check_account_balance", "get_package_details", "list_package_channels");
     }
@@ -121,31 +122,27 @@ class GptLiveCallPlaygroundApplicationTests {
         return form;
     }
 
+    private static final LookupContext CALL = new LookupContext("2", "+15550100871");
+
     @Test
-    void listPackageChannelsRunsAgainstSeededData() {
-        ToolResult result = executor.execute("list_package_channels", "{\"package_name\":\"premium\"}", null);
+    void listPackageChannelsRunsItsLookupAgainstSeededData() {
+        ToolResult result = executor.execute("list_package_channels", "{\"package_name\":\"premium\"}", null, CALL);
 
         assertThat(result.ok()).isTrue();
         JsonNode json = mapper.readTree(result.outputJson());
+        assertThat(json.path("found").asBoolean()).isTrue();
         assertThat(json.path("result").path("package").asString()).isEqualTo("Premium");
         assertThat(json.path("result").path("channel_count").asInt()).isEqualTo(21);
+        assertThat(result.lookupId()).isNotNull();
     }
 
     @Test
-    void unknownPackageReturnsHelpfulErrorListingPackages() {
-        ToolResult result = executor.execute("get_package_details", "{\"package_name\":\"Gold\"}", Set.of("get_package_details"));
+    void unknownPackageIsNotFoundNotAnError() {
+        ToolResult result = executor.execute("get_package_details", "{\"package_name\":\"Gold\"}", Set.of("get_package_details"), CALL);
 
-        assertThat(result.ok()).isFalse();
-        assertThat(result.errorCode()).isEqualTo("package_not_found");
-        assertThat(result.outputJson()).contains("Basic").contains("Premium");
-    }
-
-    @Test
-    void accountBalanceRunsAgainstSeededData() {
-        ToolResult result = executor.execute("check_account_balance", "{\"account_number\":\"ACC-100552\"}", null);
-
+        assertThat(result.ok()).isTrue();
         JsonNode json = mapper.readTree(result.outputJson());
-        assertThat(json.path("ok").asBoolean()).isTrue();
-        assertThat(json.path("result").path("balance_status").asString()).isEqualTo("amount_due");
+        assertThat(json.path("found").asBoolean()).isFalse();
+        assertThat(json.path("result")).isEmpty();
     }
 }

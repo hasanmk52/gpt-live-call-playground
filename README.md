@@ -31,21 +31,24 @@ its data channel, but only renders captions; it never executes business tools.
 | Package | Responsibility |
 |---|---|
 | `live` | Session creation (`LiveSessionClient`), sideband WebSocket (`SidebandConnection`), session lifecycle (`LiveSessionService`), **`DelegationEventProcessor`** (the delegation loop), event log/SSE |
-| `tools` | `ToolDefinition` (DB), `ToolRegistry` (only enabled definitions **with a Java handler** are exposed), `ArgumentValidator`, `ToolExecutor`, `ToolHandler` + `handlers/` |
+| `tools` | `ToolDefinition` (DB), `ToolRegistry` (only enabled definitions **with a lookup** are exposed), `ArgumentValidator`, `ToolExecutor` (runs the tool's lookup) |
+| `lookup` | **AI Agent Lookups**: how a tool gets its answer (GET a URL, or SELECT on the data source). `AIAgentLookupValidator` (save rules), `LookupExecutor` (runs one), `AIAgentLookupController` (screens) and the Test API |
+| `mock` | Demo-only mock billing API (`/mock/billing/**`) that the "Account balance (billing API)" lookup calls |
 | `agent` | AI Agent Call (ordered call contexts, voice, backend model/effort) and `PromptAssembler` (sections → instructions) |
 | `context` | System / Customer info / FAQ contexts and call contexts (reusable bundles with tools), `CallResolver` |
-| `domain`, `customer` | Mock business data used by the sample tools and the `{{variables}}` preview |
+| `customer` | Sample customers (picked on the Playground) and the `{{variables}}` preview data |
 | `web` | Playground + debug controllers and JSON API |
 
 ### Delegation event handling
 - Events arrive as `{"type":"response.event","delegation_id":…,"event":{…}}`; dispatch is on `event.type`.
 - A call is acted on **only** when nested `response.output_item.done` delivers the finished `function_call` item
   (`name`, `call_id`, `arguments`) — never on `…arguments.done` alone.
-- Per call: validate → run handler → send `response.item.create` (`function_call_output`). Once the response has
+- Per call: validate → run the tool's lookup → send `response.item.create` (`function_call_output`). Once the response has
   `response.completed` **and** every call has an output, send exactly one `response.create`. Repeats for follow-up calls.
 - Deduplication: sideband replays (3 s) are dropped by `event_id`; a call is executed once per `call_id`
   (in memory, and durably via the unique `(session_id, call_id)` in `tool_execution`).
-- Unknown tool / bad JSON / schema violation / handler error → a structured error output is sent so the model can explain it.
+- Unknown tool / bad JSON / schema violation / lookup error (`timeout`, `upstream_error`, …) → a structured error output is sent so the model can explain it.
+- A call may run at most 20 lookups (`ai-agent-lookup.max-tool-calls-per-call`); past that the model is told `limit_reached`. A result that arrives after the session closed is dropped.
 
 ## Prerequisites
 - **JDK 25** (e.g. Temurin 25)
@@ -105,7 +108,8 @@ psql -c "create role gptlive login password 'gptlive'" && createdb -O gptlive gp
 export DB_USERNAME=gptlive DB_PASSWORD=gptlive
 ```
 Flyway creates the schema and sample data on first start (`V1` schema, `V2` packages/channels/customers/accounts,
-`V3` the three tools, `V4` a default "Upgrade offer call" agent, `V5` splits the agent text into reusable contexts).
+`V3` the three tools, `V4` a default "Upgrade offer call" agent, `V5` splits the agent text into reusable contexts,
+`V6` tool wording, `V7` AI Agent Lookups + the demo `demo_account` table, `V8` the four seeded lookups and their tool links).
 
 ## OpenAI configuration
 ```bash
@@ -129,9 +133,10 @@ Command line alternative: `./mvnw spring-boot:run`.
 
 ### Debugging tips
 - Breakpoints: `DelegationEventProcessor.onFunctionCall` / `runCall` (delegation loop), `ToolExecutor.execute`,
-  and any `ToolHandler.execute`.
+  and `LookupExecutor.execute` (one lookup; also what the lookup screen's **Test** panel runs).
 - The **Debug / Event panel** shows every event: session lifecycle, delegated `response.event → …`, tool calls with
-  arguments/result/duration, and errors. `/debug` keeps the history in PostgreSQL (`session_event`, `tool_execution`).
+  arguments/result/duration, and errors. `/debug` keeps the history in PostgreSQL (`session_event`, `tool_execution`); each tool call
+  shows which lookup answered it (`tool_execution.lookup_id`).
 - Set `logging.level.com.example.gptlivecallplayground=DEBUG` for more server logging.
 - Prompt logging is ON by default via `logging.level.gptlive.prompts=DEBUG` in `application.yaml` (set it to INFO to turn it off): it prints the exact voice
   instructions, backend instructions and tool list sent to OpenAI for each new call. The full request body is also always stored in
@@ -155,7 +160,7 @@ The configuration has three levels, matching the mockups:
 ```
 AI Agent Call  ──picks (in order)──▶  AI Agent Call Context  ──picks (in order)──▶  System Context
  name, voice,                          name, description,                          Customer Info Context
- tool-selection model + effort         + Backend tools                             FAQ Context
+ tool-selection model + effort         + AI Agent Call Tools                       FAQ Context
 ```
 1. **System Context / Customer Info Context / FAQ Context** – the building blocks. System and Customer info text may use
    `{{variable}}` chips (name, package, subscription status, expiry date, days remaining, account number), filled in for the
@@ -165,8 +170,13 @@ AI Agent Call  ──picks (in order)──▶  AI Agent Call Context  ──pic
    The right panel shows what each picked context brings and the full assembled instructions. The prompt is grouped by section:
    all System sections, one "Customer info" block, one "FAQ" block (a section picked twice appears once); the agent's tools are the
    union of its contexts' tools.
-4. **Backend tools** – view/edit tool definitions; the technical name is picked from the backend's registered handlers and
-   parameters are turned into the stored JSON schema. A definition whose handler is missing is flagged and never exposed.
+4. **AI Agent Call Tools** – view/edit tool definitions: a technical name, the descriptions the agent reads, the parameters (turned
+   into the stored JSON schema) and the **lookup** that answers the tool. A tool with no lookup is flagged and never exposed.
+   **AI Agent Lookups** – how a tool gets its answer: *API URL (GET)* (placeholders such as `{account_number}`, request headers, outputs
+   picked with JsonPath) or *SQL (SELECT on a data source)* (named binds such as `:package_name`, outputs are columns of the first
+   row). `customerId` and `msisdn` inputs are filled from the call (the customer picked on the Playground), never by the model; every
+   other input needs a tool parameter with the same name. A secret header is write-only (shown as `••••••`, kept when left empty).
+   The **Test** panel runs the saved lookup exactly as a call would.
 5. **Voice Playground** – pick the agent **and the customer on the call**, **Start call**, allow the microphone, and say e.g.
    *"Which channels come with Premium?"*, *"How much does Standard cost?"*, *"What's my balance?"*.
    Watch the Debug panel: `function_call list_package_channels` → `tool.executed` → `response.item.create` → `response.create`.
@@ -174,7 +184,8 @@ AI Agent Call  ──picks (in order)──▶  AI Agent Call Context  ──pic
 An item cannot be deleted while something uses it (the message names where it is used). Changes apply to new calls only.
 
 Sample data: packages Basic / Standard / Premium / Sports Plus / Family; customers `ACC-100234` (paid up),
-`ACC-100871` (19.99 due), `ACC-100552` (69.98 overdue).
+`ACC-100871` (19.99 due), `ACC-100552` (69.98 overdue). Balances and due dates live in the mock table `demo_account`
+(read by the SQL lookup and by the mock billing endpoint); each customer also has a `msisdn`.
 
 ## Sharing a test session with teammates (tunnel)
 Browsers only allow the microphone on HTTPS or `localhost`, so to let teammates call you from their machines, run the app
@@ -191,21 +202,46 @@ Things to know: every call is billed to your OpenAI key; teammates share one age
 the next call for everyone); the Debug panel shows all sessions; your laptop must stay awake and online.
 
 ## Adding a tool
-1. Implement `ToolHandler` as a `@Component` (`toolName()` must equal the technical name; throw `ToolException` for expected failures).
-2. Restart, then on the **Backend tools** screen create the tool: the *Technical name* dropdown lists the backend's handlers that have no definition yet. Add its description and parameters (stored as JSON schema), then select it on an agent.
+No Java is needed.
+1. On **AI Agent Lookups**, create a lookup: an *API URL (GET)* (URL template with `{inputs}`, headers, outputs as JsonPaths) or *SQL*
+   (one read-only `SELECT` with `:inputs`, outputs as column names). Use **Test** to check it.
+2. On **AI Agent Call Tools**, create the tool: technical name, "what it does" / "use when", a parameter for every model input of the
+   lookup, and select the lookup. Add the tool to a call context, then use that on an agent.
 
-No change to the delegation code is needed. Start a new call to pick up changes (tools and instructions are fixed per session).
+Start a new call to pick up changes (tools and instructions are fixed per session).
+
+The seeded tools use these lookups: `check_account_balance` → *Account balance (billing API)* (a URL lookup against the playground's
+own `/mock/billing` endpoint, bearer token `MOCK_BILLING_TOKEN`, default `demo-billing-token`; an *Account balance (SQL)* variant is
+also provided), `get_package_details` → *Package details*, `list_package_channels` → *Package channels* (SQL on the `default` data
+source, which is this database). To demo a timeout, add `&delay=5000` to the billing lookup's URL.
+
+### Trying the lookups on a live call
+Pick **Maria Santos** on the Playground (the app must run on port 8080, because the seeded billing lookup calls `localhost:8080`):
+
+| Say | Lookup used | Expected |
+|---|---|---|
+| "What's my balance?" | Account balance (billing API) | 19.99 USD, due 19 Dec 2026 |
+| "How much does Premium cost?" / "Which channels come with Premium?" | Package details / Package channels | 59.99 a month / 21 channels |
+| "How much is the Gold package?" or the balance of another customer's account | the same lookups | `found:false`; the agent says it cannot find it, no invented answer |
+| Switch the tool to *Account balance (SQL)*, ask the balance | Account balance (SQL) | the same 19.99 |
+| Add `&delay=5000` to the billing URL, ask the balance | Account balance (billing API) | `timeout` after about 3 s; the agent apologises and offers a follow-up |
+
+The Debug page lists each call with its lookup, result and duration. Remove `&delay=5000` afterwards.
 
 ## Tests
 ```bash
 ./mvnw test
 ```
-Covers handlers, registry (only handler-backed tools exposed), validation, executor error handling, the delegation
+Covers the lookup save rules and screens (secrets never rendered), the lookup executor (URL against the mock billing endpoint, SQL
+on the local PostgreSQL including a write attempt that must fail), registry (only lookup-backed tools exposed), validation, executor error handling, the delegation
 processor (single/parallel/repeated calls, deduplication, replay, errors, send failures), prompt assembly, the session body
 sent to OpenAI, the HTTP endpoints, and integration tests against the local PostgreSQL (Flyway + JPA).
 
 ## Known limitations / notes
 - Voice, models and instructions are immutable once a session starts (a GPT-Live restriction); change them and start a new call.
 - Exact nested event names beyond those documented are logged and ignored, not assumed.
+- Lookups: the save-time SQL checks (no `;`, comments, write keywords, …) are only a hint; the real guard is the read-only transaction
+  plus `statement_timeout`. SQL lookups run on this same database and could still *read* any table, including `ai_agent_lookup`; secret
+  header values are stored unencrypted. Fine for a local demo, not for production (which uses separate, restricted data sources).
 - Only ACTION-type tools differ semantically (never re-run on duplicate); none ship in the sample set.
 - Authentication is off by default; the optional login is a single shared HTTP Basic user (no users/roles), meant for a short, tunnelled team test, not production.

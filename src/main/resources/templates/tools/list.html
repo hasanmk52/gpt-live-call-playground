@@ -1,16 +1,16 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org"
       th:replace="~{fragments/layout :: layout(~{::title}, ~{::main}, 'tools', ~{})}">
-<head><title>Backend tools</title></head>
+<head><title>AI Agent Call Tools</title></head>
 <body>
 <main class="page">
   <div class="page-head">
     <div>
-      <div class="crumb">Backend tools</div>
-      <h1>Backend tools</h1>
-      <p>Things the agent can ask our backend to do during a call. Definitions live in PostgreSQL; each needs a Java handler with the same technical name.</p>
+      <div class="crumb">AI Agent Call Tools</div>
+      <h1>AI Agent Call Tools</h1>
+      <p>Things the agent can ask our backend to do during a call. Definitions live in PostgreSQL; each selects an AI Agent Lookup that says how our backend gets the answer, so no Java is needed per tool.</p>
     </div>
-    <div class="actions"><a class="btn primary" th:href="@{/tools/new}">New backend tool</a></div>
+    <div class="actions"><a class="btn primary" th:href="@{/tools/new}">New AI agent call tool</a></div>
   </div>
   <div class="flash" th:if="${flash}" th:text="${flash}"></div>
   <div class="error-banner" th:if="${flashError}" th:text="${flashError}"></div>
@@ -23,8 +23,9 @@
         <td class="mono" th:text="${t.technicalName}"></td>
         <td th:text="${t.toolType.label()}"></td>
         <td>
-          <span class="badge ok" th:if="${handlerNames.contains(t.technicalName)}">handler available</span>
-          <span class="badge bad" th:unless="${handlerNames.contains(t.technicalName)}">handler missing</span>
+          <a class="badge ok" th:if="${t.lookupId != null and lookupNames.containsKey(t.lookupId)}"
+             th:href="@{/lookups/{id}(id=${t.lookupId})}" th:text="${lookupNames.get(t.lookupId)}"></a>
+          <span class="badge bad" th:unless="${t.lookupId != null and lookupNames.containsKey(t.lookupId)}">no lookup</span>
           <span class="badge warn" th:unless="${t.enabled}">disabled</span>
         </td>
         <td class="right" style="white-space:nowrap">

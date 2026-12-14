@@ -4,7 +4,7 @@ import jakarta.persistence.*;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
-/** Database-backed tool definition. The JSON schema is stored in PostgreSQL; the behaviour lives in a {@link ToolHandler}. */
+/** Database-backed tool definition. The JSON schema is stored in PostgreSQL; the behaviour is the AI Agent Lookup it points to ({@code lookupId}). */
 @Entity
 @Table(name = "backend_tool")
 public class ToolDefinition {
@@ -29,6 +29,10 @@ public class ToolDefinition {
 
     private boolean enabled = true;
 
+    /** The AI Agent Lookup that answers this tool; a tool without one is not exposed. */
+    @Column(name = "lookup_id")
+    private Long lookupId;
+
     protected ToolDefinition() {
     }
 
@@ -52,4 +56,6 @@ public class ToolDefinition {
     public void setParametersSchema(String parametersSchema) { this.parametersSchema = parametersSchema; }
     public boolean isEnabled() { return enabled; }
     public void setEnabled(boolean enabled) { this.enabled = enabled; }
+    public Long getLookupId() { return lookupId; }
+    public void setLookupId(Long lookupId) { this.lookupId = lookupId; }
 }

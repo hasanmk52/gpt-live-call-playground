@@ -15,11 +15,12 @@ public class ToolForm {
     @NotBlank(message = "'What it does' is required")
     private String whatItDoes;
     private String useWhen = "";
-    @NotBlank(message = "Pick the handler this tool should run")
+    @NotBlank(message = "Technical name is required")
     @Pattern(regexp = "^[a-z][a-z0-9_]*$", message = "Use lowercase letters, digits and underscores, starting with a letter")
     private String technicalName;
     private ToolType toolType = ToolType.LOOKUP;
     private boolean enabled = true;
+    private Long lookupId;
     private List<Param> parameters = new ArrayList<>();
 
     public static class Param {
@@ -59,6 +60,8 @@ public class ToolForm {
     public void setToolType(ToolType toolType) { this.toolType = toolType; }
     public boolean isEnabled() { return enabled; }
     public void setEnabled(boolean enabled) { this.enabled = enabled; }
+    public Long getLookupId() { return lookupId; }
+    public void setLookupId(Long lookupId) { this.lookupId = lookupId; }
     public List<Param> getParameters() { return parameters; }
     public void setParameters(List<Param> parameters) { this.parameters = parameters; }
 }

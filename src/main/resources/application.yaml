@@ -50,8 +50,19 @@ openai:
   backend-instructions: |
     You are the reasoning backend of a voice agent on a live phone call with a customer.
     Use the provided tools to look up facts instead of guessing. If a required tool argument is missing, ask the customer for it.
-    If a tool returns an error, explain it briefly and offer a next step.
+    If a tool fails, apologise briefly, do not guess the answer, and offer a follow-up.
     Reply with a short plain-text answer (one or two sentences, no lists or markdown) that can be spoken aloud.
+
+# AI Agent Lookups: how an AI agent call tool gets its answer (GET a URL, or SELECT on a data source). See the Lookups screen.
+ai-agent-lookup:
+  # The only data source is the playground's own database. Lookups name it "default".
+  sql-data-sources: [default]
+  allowed-hosts: []              # empty = any host may be called by a URL lookup
+  max-tool-calls-per-call: 20
+  max-response-bytes: 1048576
+# Demo-only mock billing endpoint (/mock/billing/**) that the "Account balance (billing API)" lookup calls.
+mock-billing:
+  token: ${MOCK_BILLING_TOKEN:demo-billing-token}
 
 logging:
   level:

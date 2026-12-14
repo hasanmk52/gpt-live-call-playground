@@ -1,22 +1,30 @@
 package com.example.gptlivecallplayground.tools;
 
+import com.example.gptlivecallplayground.lookup.AIAgentLookup;
+import com.example.gptlivecallplayground.lookup.AIAgentLookupInput;
+import com.example.gptlivecallplayground.lookup.AIAgentLookupInputUtil;
+import com.example.gptlivecallplayground.lookup.AIAgentLookupService;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.NoSuchElementException;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 public class ToolService {
     private final ToolDefinitionRepository repository;
     private final ToolSchemas schemas;
     private final JdbcClient jdbc;
+    private final AIAgentLookupService lookups;
 
-    public ToolService(ToolDefinitionRepository repository, ToolSchemas schemas, JdbcClient jdbc) {
+    public ToolService(ToolDefinitionRepository repository, ToolSchemas schemas, JdbcClient jdbc, AIAgentLookupService lookups) {
         this.repository = repository;
         this.schemas = schemas;
         this.jdbc = jdbc;
+        this.lookups = lookups;
     }
 
     public List<ToolDefinition> list() {
@@ -38,6 +46,7 @@ public class ToolService {
         form.setTechnicalName(tool.getTechnicalName());
         form.setToolType(tool.getToolType());
         form.setEnabled(tool.isEnabled());
+        form.setLookupId(tool.getLookupId());
         form.setParameters(schemas.toParams(tool.getParametersSchema()));
         return form;
     }
@@ -50,8 +59,32 @@ public class ToolService {
                 .param("id", toolId).query(String.class).list();
     }
 
+    /**
+     * Only LOOKUP tools have a lookup, and every input the model must fill has to be a parameter of the tool
+     * (otherwise the lookup could never run). Inputs filled from the call (customerId, msisdn) need no parameter.
+     */
+    private void checkLookup(ToolForm form) {
+        if (form.getLookupId() == null) {
+            return;
+        }
+        if (form.getToolType() != ToolType.LOOKUP) {
+            throw new ToolFieldException("lookupId", "Only tools that look something up can use a lookup");
+        }
+        AIAgentLookup lookup = lookups.find(form.getLookupId())
+                .orElseThrow(() -> new ToolFieldException("lookupId", "That lookup no longer exists"));
+        Set<String> parameterNames = form.getParameters().stream()
+                .map(ToolForm.Param::getName).filter(name -> name != null && !name.isBlank()).map(String::strip)
+                .collect(Collectors.toSet());
+        for (AIAgentLookupInput input : AIAgentLookupInputUtil.modelInputs(lookups.inputs(lookup))) {
+            if (!parameterNames.contains(input.name())) {
+                throw new ToolFieldException("lookupId", "Lookup input '" + input.name() + "' has no tool parameter with that name");
+            }
+        }
+    }
+
     @Transactional
     public ToolDefinition save(ToolForm form) {
+        checkLookup(form);
         ToolDefinition tool;
         if (form.getId() == null) {
             if (repository.existsByTechnicalName(form.getTechnicalName())) {
@@ -67,6 +100,7 @@ public class ToolService {
         tool.setUseWhen(form.getUseWhen() == null ? "" : form.getUseWhen().strip());
         tool.setToolType(form.getToolType());
         tool.setEnabled(form.isEnabled());
+        tool.setLookupId(form.getLookupId());
         tool.setParametersSchema(schemas.toSchema(form.getParameters()));
         return repository.save(tool);
     }

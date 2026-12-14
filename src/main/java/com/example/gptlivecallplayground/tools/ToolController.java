@@ -1,27 +1,43 @@
 package com.example.gptlivecallplayground.tools;
 
+import com.example.gptlivecallplayground.lookup.AIAgentLookup;
+import com.example.gptlivecallplayground.lookup.AIAgentLookupService;
 import jakarta.validation.Valid;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 
-/** "Backend tools" screens. A tool only becomes usable when a {@link ToolHandler} with the same technical name exists. */
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+
+/** The AI Agent Call Tools screens: what the agent may ask our backend to do, and which lookup answers it. */
 @Controller
 public class ToolController {
     private final ToolService service;
-    private final ToolRegistry registry;
+    private final AIAgentLookupService lookups;
+    private final JsonMapper mapper;
 
-    public ToolController(ToolService service, ToolRegistry registry) {
+    public ToolController(ToolService service, AIAgentLookupService lookups, JsonMapper mapper) {
         this.service = service;
-        this.registry = registry;
+        this.lookups = lookups;
+        this.mapper = mapper;
     }
 
     @GetMapping("/tools")
     String list(Model model) {
         model.addAttribute("tools", service.list());
-        model.addAttribute("handlerNames", registry.handlerNames());
+        model.addAttribute("lookupNames", lookups.list().stream()
+                .collect(Collectors.toMap(AIAgentLookup::getId, AIAgentLookup::getName)));
         model.addAttribute("active", "tools");
         return "tools/list";
     }
@@ -39,12 +55,7 @@ public class ToolController {
     }
 
     @PostMapping("/tools")
-    String save(@Valid @ModelAttribute("form") ToolForm form, BindingResult result, Model model,
-                RedirectAttributes redirect) {
-        if (form.getId() == null && form.getTechnicalName() != null && !registry.hasHandler(form.getTechnicalName())) {
-            result.rejectValue("technicalName", "no.handler",
-                    "There is no Java handler named '" + form.getTechnicalName() + "'. Add a ToolHandler first.");
-        }
+    String save(@Valid @ModelAttribute("form") ToolForm form, BindingResult result, Model model, RedirectAttributes redirect) {
         if (!result.hasErrors()) {
             try {
                 service.save(form);
@@ -52,6 +63,8 @@ public class ToolController {
                 return "redirect:/tools";
             } catch (IllegalArgumentException e) {
                 result.rejectValue("technicalName", "duplicate", e.getMessage());
+            } catch (ToolFieldException e) {
+                result.rejectValue(e.field(), "tool.invalid", e.getMessage());
             }
         }
         return form(model, form, form.getId());
@@ -71,13 +84,25 @@ public class ToolController {
     private String form(Model model, ToolForm form, Long id) {
         model.addAttribute("form", form);
         model.addAttribute("existing", id != null);
-        model.addAttribute("usedIn", id == null ? java.util.List.of() : service.usedIn(id));
-        // Only handlers that exist in the backend and do not have a definition yet can be picked for a new tool.
-        java.util.Set<String> defined = service.list().stream().map(ToolDefinition::getTechnicalName)
-                .collect(java.util.stream.Collectors.toSet());
-        model.addAttribute("availableHandlers", registry.handlerNames().stream()
-                .filter(name -> !defined.contains(name)).sorted().toList());
+        model.addAttribute("usedIn", id == null ? List.of() : service.usedIn(id));
+        model.addAttribute("lookups", lookups.list());
+        model.addAttribute("lookupInputsJson", lookupInputsJson());
         model.addAttribute("active", "tools");
         return "tools/form";
+    }
+
+    /** Every lookup's inputs, so the screen can show what the selected lookup needs without a round trip. */
+    private String lookupInputsJson() {
+        Map<Long, Object> byId = new LinkedHashMap<>();
+        lookups.inputsById().forEach((lookupId, inputs) -> {
+            ArrayNode array = mapper.createArrayNode();
+            inputs.forEach(input -> {
+                ObjectNode node = array.addObject();
+                node.put("name", input.name());
+                node.put("context", input.context());
+            });
+            byId.put(lookupId, array);
+        });
+        return mapper.writeValueAsString(byId);
     }
 }

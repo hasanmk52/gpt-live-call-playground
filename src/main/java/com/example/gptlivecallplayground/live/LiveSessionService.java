@@ -9,6 +9,8 @@ import com.example.gptlivecallplayground.context.ResolvedCall;
 import com.example.gptlivecallplayground.customer.SampleCustomer;
 import com.example.gptlivecallplayground.customer.SampleCustomerRepository;
 import com.example.gptlivecallplayground.tools.ToolDefinition;
+import com.example.gptlivecallplayground.lookup.AIAgentLookupProperties;
+import com.example.gptlivecallplayground.lookup.LookupContext;
 import com.example.gptlivecallplayground.tools.ToolExecutor;
 import com.example.gptlivecallplayground.tools.ToolRegistry;
 import jakarta.annotation.PreDestroy;
@@ -50,6 +52,7 @@ public class LiveSessionService {
     private final PromptAssembler prompts;
     private final ToolRegistry registry;
     private final ToolExecutor executor;
+    private final AIAgentLookupProperties lookupProperties;
     private final LiveSessionClient client;
     private final OpenAiProperties properties;
     private final EventLog eventLog;
@@ -63,7 +66,7 @@ public class LiveSessionService {
     public LiveSessionService(AgentCallService agents, PromptAssembler prompts, ToolRegistry registry,
                               ToolExecutor executor, LiveSessionClient client, OpenAiProperties properties,
                               EventLog eventLog, ToolExecutionLog executions, JdbcClient jdbc,
-                              SampleCustomerRepository customers, JsonMapper mapper) {
+                              SampleCustomerRepository customers, AIAgentLookupProperties lookupProperties, JsonMapper mapper) {
         this.agents = agents;
         this.prompts = prompts;
         this.registry = registry;
@@ -74,6 +77,7 @@ public class LiveSessionService {
         this.executions = executions;
         this.jdbc = jdbc;
         this.customers = customers;
+        this.lookupProperties = lookupProperties;
         this.mapper = mapper;
     }
 
@@ -110,7 +114,10 @@ public class LiveSessionService {
                 "Session created for agent '" + agent.getName() + "' as customer '" + customer.getName() + "' with tools " + toolNames, sessionConfig);
 
         CompletableFuture<Void> closed = new CompletableFuture<>();
-        DelegationEventProcessor processor = new DelegationEventProcessor(sessionId, toolNames, executor, event -> {
+        // the customer picked on the Playground is who is "on the call": lookups take customerId / msisdn from here, never from the model
+        LookupContext lookupContext = new LookupContext(String.valueOf(customer.getId()), customer.getMsisdn());
+        DelegationEventProcessor processor = new DelegationEventProcessor(sessionId, toolNames, executor, lookupContext,
+                lookupProperties.maxToolCallsPerCall(), event -> {
             ActiveSession session = active.get(sessionId);
             if (session == null) {
                 throw new IllegalStateException("session " + sessionId + " is not connected");

@@ -19,7 +19,7 @@ public class DebugController {
     }
 
     public record ToolRow(String callId, String tool, String status, String arguments, String result,
-                          Long durationMs, String errorCode) {
+                          Long durationMs, String errorCode, Long lookupId, String lookupName) {
     }
 
     private final JdbcClient jdbc;
@@ -57,12 +57,14 @@ public class DebugController {
                         rs.getString("close_reason"), (Integer) rs.getObject("usage_seconds"), 0, 0))
                 .optional().orElseThrow(() -> new NoSuchElementException("Session not found"));
         List<ToolRow> tools = jdbc.sql("""
-                        SELECT call_id, tool_name, status, arguments, result, duration_ms, error_code
-                        FROM tool_execution WHERE session_id = :id ORDER BY started_at""")
+                        SELECT t.call_id, t.tool_name, t.status, t.arguments, t.result, t.duration_ms, t.error_code,
+                               t.lookup_id, l.name AS lookup_name
+                        FROM tool_execution t LEFT JOIN ai_agent_lookup l ON l.id = t.lookup_id
+                        WHERE t.session_id = :id ORDER BY t.started_at""")
                 .param("id", sessionId)
                 .query((rs, n) -> new ToolRow(rs.getString("call_id"), rs.getString("tool_name"), rs.getString("status"),
                         rs.getString("arguments"), rs.getString("result"), (Long) rs.getObject("duration_ms"),
-                        rs.getString("error_code")))
+                        rs.getString("error_code"), (Long) rs.getObject("lookup_id"), rs.getString("lookup_name")))
                 .list();
         model.addAttribute("session", session);
         model.addAttribute("toolRows", tools);

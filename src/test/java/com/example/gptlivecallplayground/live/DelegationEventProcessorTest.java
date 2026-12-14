@@ -1,5 +1,7 @@
 package com.example.gptlivecallplayground.live;
 
+import com.example.gptlivecallplayground.lookup.LookupContext;
+import com.example.gptlivecallplayground.lookup.LookupExecutor;
 import com.example.gptlivecallplayground.tools.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -11,6 +13,11 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import static com.example.gptlivecallplayground.tools.ToolTestSupport.*;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 /**
  * Tests the backend-owned delegation loop using event JSON shaped like the documented envelopes:
@@ -74,6 +81,7 @@ class DelegationEventProcessorTest {
     private AtomicReference<String> closedReason;
     private DelegationEventProcessor processor;
     private boolean deferWork;
+    private LookupExecutor lookups;
 
     @BeforeEach
     void setUp() {
@@ -83,19 +91,23 @@ class DelegationEventProcessorTest {
         deferred = new ArrayDeque<>();
         closedReason = new AtomicReference<>();
         deferWork = false;
+        lookups = mock(LookupExecutor.class);
+        when(lookups.execute(any(), any(), any())).thenAnswer(call -> found(MAPPER.createObjectNode()
+                .put("package", call.<JsonNode>getArgument(1).path("package_name").asString()).put("channel_count", 21)));
         processor = newProcessor(Set.of("list_package_channels"));
     }
 
     private DelegationEventProcessor newProcessor(Set<String> allowed) {
-        ToolHandler channels = handler("list_package_channels",
-                args -> MAPPER.createObjectNode().put("package", args.path("package_name").asString()).put("channel_count", 21));
-        ToolHandler balance = handler("check_account_balance", args -> MAPPER.createObjectNode().put("balance", 0));
+        return newProcessor(allowed, 20);
+    }
+
+    private DelegationEventProcessor newProcessor(Set<String> allowed, int maxToolCalls) {
         ToolRegistry registry = registry(List.of(
                 definition("list_package_channels"),
-                definition("check_account_balance", "{\"type\":\"object\",\"properties\":{\"package_name\":{\"type\":\"string\"}},\"required\":[\"package_name\"]}", true)),
-                channels, balance);
+                definition("check_account_balance", "{\"type\":\"object\",\"properties\":{\"package_name\":{\"type\":\"string\"}},\"required\":[\"package_name\"]}", true)));
         Executor workers = task -> { if (deferWork) deferred.add(task); else task.run(); };
-        return new DelegationEventProcessor("live_1", allowed, executor(registry), sender, eventLog, executions,
+        return new DelegationEventProcessor("live_1", allowed, executor(registry, lookups), new LookupContext("2", "+15550100871"),
+                maxToolCalls, sender, eventLog, executions,
                 workers, MAPPER, (reason, seconds) -> closedReason.set(reason));
     }
 
@@ -246,7 +258,36 @@ class DelegationEventProcessorTest {
     void toolNotExposedToThisSessionIsRejected() {
         processor.onMessage(functionCall("e1", "d1", "call_1", "check_account_balance", "{\"package_name\":\"x\"}"));
 
-        assertThat(sender.outputFor("call_1").path("error").path("code").asString()).isEqualTo("tool_not_available");
+        assertThat(sender.outputFor("call_1").path("error").path("code").asString()).isEqualTo("unknown_tool");
+    }
+
+    @Test
+    void callsPastTheLimitAreAnsweredWithLimitReachedWithoutRunningAndTheCycleContinues() {
+        processor = newProcessor(Set.of("list_package_channels"), 2);
+        processor.onMessage(functionCall("e1", "d1", "call_1", "list_package_channels", "{\"package_name\":\"Basic\"}"));
+        processor.onMessage(functionCall("e2", "d1", "call_2", "list_package_channels", "{\"package_name\":\"Basic\"}"));
+        processor.onMessage(functionCall("e3", "d1", "call_3", "list_package_channels", "{\"package_name\":\"Basic\"}"));
+        processor.onMessage(nested("e4", "d1", "response.completed"));
+
+        assertThat(sender.outputFor("call_2").path("ok").asBoolean()).isTrue();
+        JsonNode limited = sender.outputFor("call_3");
+        assertThat(limited.path("ok").asBoolean()).isFalse();
+        assertThat(limited.path("error").path("code").asString()).isEqualTo("limit_reached");
+        verify(lookups, times(2)).execute(any(), any(), any());
+        assertThat(sender.types()).as("the third output is still sent, then the response resumes")
+                .containsExactly("response.item.create", "response.item.create", "response.item.create", "response.create");
+    }
+
+    @Test
+    void aResultThatArrivesAfterTheSessionClosedIsDropped() {
+        deferWork = true;
+        processor.onMessage(functionCall("e1", "d1", "call_1", "list_package_channels", "{\"package_name\":\"Premium\"}"));
+        processor.onMessage("{\"type\":\"session.closed\",\"event_id\":\"e2\",\"reason\":\"close_requested\"}");
+        processor.onMessage(nested("e3", "d1", "response.completed"));
+
+        runDeferred();
+
+        assertThat(sender.sent).as("nothing is sent to a closed session").isEmpty();
     }
 
     @Test

@@ -33,7 +33,8 @@ public class SecurityConfig {
     SecurityFilterChain securityFilterChain(HttpSecurity http,
                                             @Value("${app.security.enabled:false}") boolean enabled) throws Exception {
         if (enabled) {
-            http.authorizeHttpRequests(requests -> requests.anyRequest().authenticated())
+            // /mock/** is the demo billing API the app calls itself without the Basic login; it checks its own Bearer token
+            http.authorizeHttpRequests(requests -> requests.requestMatchers("/mock/**").permitAll().anyRequest().authenticated())
                     .httpBasic(Customizer.withDefaults());
         } else {
             http.authorizeHttpRequests(requests -> requests.anyRequest().permitAll());

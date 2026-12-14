@@ -1,15 +1,15 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org"
       th:replace="~{fragments/layout :: layout(~{::title}, ~{::main}, 'tools', ~{::script})}">
-<head><title>Backend tool</title></head>
+<head><title>AI Agent Call Tool</title></head>
 <body>
 <main class="page">
 <form th:action="@{/tools}" th:object="${form}" method="post" id="tool-form">
   <input type="hidden" th:field="*{id}">
   <div class="page-head">
     <div>
-      <div class="crumb">Backend tools / <span th:text="${existing} ? 'Edit' : 'Create'">Create</span></div>
-      <h1>Backend tool</h1>
+      <div class="crumb">AI Agent Call Tools / <span th:text="${existing} ? 'Edit' : 'Create'">Create</span></div>
+      <h1>AI Agent Call Tool</h1>
       <p>Something the agent can ask our backend to do during a call. The same definition is used for every call.</p>
     </div>
     <div class="actions">
@@ -33,20 +33,25 @@
 
       <section class="card focus">
         <h2>What the agent and backend use</h2>
-        <p class="sub">These tell the agent when to use the tool, and tell the backend which handler to run.</p>
+        <p class="sub">These tell the agent when to use the tool, and tell the backend which lookup answers it.</p>
         <label for="whatItDoes">What it does <span class="opt">(required)</span></label>
         <textarea id="whatItDoes" th:field="*{whatItDoes}"></textarea>
         <div class="field-error" th:if="${#fields.hasErrors('whatItDoes')}" th:errors="*{whatItDoes}"></div>
         <label for="useWhen">Agent uses it when</label>
         <textarea id="useWhen" th:field="*{useWhen}"></textarea>
         <label for="technicalName">Technical name <span class="opt">(required)</span></label>
-        <select id="technicalName" class="mono" th:if="${!existing}" th:field="*{technicalName}">
-          <option value="" th:if="${availableHandlers.isEmpty()}">No unused handlers available</option>
-          <option th:each="h : ${availableHandlers}" th:value="${h}" th:text="${h}"></option>
-        </select>
-        <input id="technicalName" class="mono" type="text" th:if="${existing}" th:field="*{technicalName}" readonly>
-        <div class="hint">The handlers our backend has configured. Pick the one this tool should run. It cannot be changed after saving.</div>
+        <input id="technicalName" class="mono" type="text" th:field="*{technicalName}" th:readonly="${existing}"
+               pattern="[a-z][a-z0-9_]*" placeholder="check_account_balance">
+        <div class="hint">Lowercase letters, digits and underscores. This is the name the agent calls. It cannot be changed after saving.</div>
         <div class="field-error" th:if="${#fields.hasErrors('technicalName')}" th:errors="*{technicalName}"></div>
+        <label for="lookupId">Lookup</label>
+        <select id="lookupId" th:field="*{lookupId}">
+          <option value="">No lookup (the agent will not be offered this tool)</option>
+          <option th:each="l : ${lookups}" th:value="${l.id}" th:text="${l.name}"></option>
+        </select>
+        <div class="hint">How our backend gets the answer: a GET to a URL, or a SELECT on a data source.
+          Set them up under <a th:href="@{/lookups}">AI Agent Lookups</a>.</div>
+        <div class="field-error" th:if="${#fields.hasErrors('lookupId')}" th:errors="*{lookupId}"></div>
         <!-- not edited on this screen: keep the stored values -->
         <input type="hidden" name="toolType" th:value="${form.toolType}">
         <input type="hidden" name="enabled" th:value="${form.enabled}">
@@ -55,6 +60,10 @@
       <section class="card">
         <h2>Parameters <span style="font-weight:400;color:var(--muted);font-size:14px">(optional)</span></h2>
         <p class="sub">The blanks the agent fills in when it uses the tool. Without them the agent would have to guess what to send.</p>
+        <div class="subcard" id="lookup-inputs" th:attr="data-lookups=${lookupInputsJson}" style="margin-bottom:14px">
+          <strong>Inputs of the selected lookup</strong>
+          <div id="lookup-inputs-list" class="hint"></div>
+        </div>
         <div id="param-list">
           <div class="subcard param" th:each="p, st : *{parameters}">
             <div class="subcard-head"><strong class="param-title">Parameter <span th:text="${st.index + 1}"></span></strong>
@@ -105,7 +114,7 @@
         <p class="sub">Only the technical name, the two descriptions and the parameters. The name and description above are for your admin screens.</p>
         <div class="dashed"><pre class="block" id="preview-told">…</pre></div>
         <h2 style="margin-top:22px">What the agent sends</h2>
-        <p class="sub">The agent sends this request. Our backend runs the handler with the matching technical name and returns the result.</p>
+        <p class="sub">The agent sends this request. Our backend runs the selected lookup with these values and returns the result.</p>
         <div class="dashed"><pre class="block" id="preview-sends">…</pre></div>
         <h2 style="margin-top:22px">Used in</h2>
         <div th:each="n : ${usedIn}"><div class="subcard" style="padding:10px 14px"><strong th:text="${n}"></strong></div></div>
